@@ -11,7 +11,13 @@ build/
 # Environment variables
 .env
 .env.local
-.env.*.local
+.env.production
+.env.*
+!.env.example
+
+# Backups
+*.dump
+*.bak
 
 # Debug & Logs
 npm-debug.log*

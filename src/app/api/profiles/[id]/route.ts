@@ -1,0 +1,308 @@
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentUserContext } from "@/lib/auth/rbac";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
+import { profileUpsertSchema } from "@/lib/validation/schemas";
+import {
+  buildLiveProfileSnapshot,
+  getActiveProfileEditRequest,
+  mergeUpsertInputIntoSnapshot,
+  UNLOCKED_EDIT_REQUEST_STATUSES,
+} from "@/lib/profiles/edit-requests";
+import { isSupabaseConfigured } from "@/lib/utils";
+import type { ProfileEditRequestRecord, ProfileStagedSnapshot } from "@/types/database";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function getProfilesDbClient() {
+  try {
+    return createAdminClient();
+  } catch {
+    return createClient();
+  }
+}
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ error: "Database not configured" }, { status: 503 });
+  }
+
+  const { id } = await params;
+  if (!UUID_RE.test(id)) {
+    return NextResponse.json({ error: "Invalid profile ID" }, { status: 400 });
+  }
+  const ctx = await getCurrentUserContext();
+  if (!ctx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const admin = await getProfilesDbClient();
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("*, category:categories(*)")
+    .eq("id", id)
+    .is("deleted_at", null)
+    .maybeSingle();
+
+  if (!profile) {
+    return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+  }
+
+  if (profile.owner_user_id !== ctx.userId && !ctx.isEditorialStaff) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const [fieldValuesRes, sectionsRes, mediaRes, notesRes, eventsRes, revisionsRes, editRequestsRes] =
+    await Promise.all([
+      admin.from("profile_field_values").select("*, field:category_fields(*)").eq("profile_id", id),
+      admin.from("profile_sections").select("*").eq("profile_id", id).order("sort_order"),
+      admin.from("profile_media").select("*").eq("profile_id", id).order("sort_order"),
+      admin.from("correction_notes").select("*").eq("profile_id", id).order("created_at", { ascending: false }),
+      admin.from("submission_events").select("*").eq("profile_id", id).order("created_at", { ascending: false }),
+      admin.from("profile_revisions").select("id, revision_number, reason, created_at").eq("profile_id", id).order("revision_number", { ascending: false }),
+      admin.from("profile_edit_requests").select("*").eq("profile_id", id).order("created_at", { ascending: false }),
+    ]);
+
+  return NextResponse.json({
+    profile,
+    fieldValues: fieldValuesRes.data ?? [],
+    sections: sectionsRes.data ?? [],
+    media: mediaRes.data ?? [],
+    correctionNotes: notesRes.data ?? [],
+    events: eventsRes.data ?? [],
+    revisions: revisionsRes.data ?? [],
+    editRequests: editRequestsRes.data ?? [],
+  });
+}
+
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ error: "Database not configured" }, { status: 503 });
+  }
+
+  const { id } = await params;
+  if (!UUID_RE.test(id)) {
+    return NextResponse.json({ error: "Invalid profile ID" }, { status: 400 });
+  }
+  const ctx = await getCurrentUserContext();
+  if (!ctx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ip = getClientIp(request);
+  const rl = await checkRateLimit(`profiles:update:${ctx.userId}:${ip}`, 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
+
+  const admin = await getProfilesDbClient();
+  const { data: existing } = await admin
+    .from("profiles")
+    .select("*")
+    .eq("id", id)
+    .is("deleted_at", null)
+    .maybeSingle();
+
+  if (!existing) {
+    return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+  }
+
+  const isOwner = existing.owner_user_id === ctx.userId;
+  if (!isOwner && !ctx.isAdmin) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  let authorizedEditRequest: ProfileEditRequestRecord | null = null;
+  if (!ctx.isAdmin && existing.editorial_status === "approved") {
+    authorizedEditRequest = await getActiveProfileEditRequest(admin, id);
+    if (
+      !authorizedEditRequest ||
+      !UNLOCKED_EDIT_REQUEST_STATUSES.includes(authorizedEditRequest.status)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "This approved profile is locked. Submit a Profile Edit Request and wait for Administrator authorization before editing.",
+        },
+        { status: 409 }
+      );
+    }
+  } else if (!ctx.isAdmin && !["draft", "changes_requested"].includes(existing.editorial_status)) {
+    return NextResponse.json(
+      {
+        error: `Profile cannot be edited while editorial status is '${existing.editorial_status}'.`,
+      },
+      { status: 409 }
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
+
+  const parsed = profileUpsertSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation failed", issues: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+
+  const input = parsed.data;
+
+  // When editing an approved profile after Admin authorization, stage updates safely without mutating the live public profile!
+  if (authorizedEditRequest) {
+    const rawStagedMedia = (body as { stagedMedia?: unknown }).stagedMedia;
+    const baseSnapshot =
+      authorizedEditRequest.staged_snapshot_json ??
+      (await buildLiveProfileSnapshot(admin, id));
+
+    if (!baseSnapshot) {
+      return NextResponse.json({ error: "Failed to initialize staged draft." }, { status: 500 });
+    }
+
+    const sanitizedStagedMedia: ProfileStagedSnapshot["media"] | undefined = Array.isArray(
+      rawStagedMedia
+    )
+      ? rawStagedMedia
+          .filter(
+            (m): m is ProfileStagedSnapshot["media"][number] =>
+              typeof m === "object" &&
+              m !== null &&
+              typeof (m as { public_url?: unknown }).public_url === "string"
+          )
+          .slice(0, 25)
+      : undefined;
+
+    const nextSnapshot = mergeUpsertInputIntoSnapshot(baseSnapshot, {
+      ...input,
+      stagedMedia: sanitizedStagedMedia,
+    });
+
+    const { data: savedReq, error: stageErr } = await admin
+      .from("profile_edit_requests")
+      .update({ staged_snapshot_json: nextSnapshot })
+      .eq("id", authorizedEditRequest.id)
+      .eq("contributor_id", ctx.userId)
+      .in("status", UNLOCKED_EDIT_REQUEST_STATUSES)
+      .select("id")
+      .maybeSingle();
+
+    if (stageErr || !savedReq) {
+      return NextResponse.json(
+        { error: "Profile edit authorization changed or could not be saved." },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json({
+      profile: {
+        ...existing,
+        ...nextSnapshot.profile,
+      },
+      staged: true,
+      editRequestId: authorizedEditRequest.id,
+    });
+  }
+
+  let updateQuery = admin
+    .from("profiles")
+    .update({
+      display_name: input.displayName,
+      tagline: input.tagline,
+      overview: input.overview,
+      description: input.description,
+      primary_industry_or_role: input.primaryIndustryOrRole,
+      established_year: input.establishedYear ?? null,
+      address_line1: input.addressLine1,
+      address_line2: input.addressLine2,
+      city: input.city,
+      district: input.district,
+      state: input.state,
+      pin_code: input.pinCode,
+      country: input.country,
+      public_email: input.publicEmail ?? "",
+      public_phone_country_code: input.publicPhoneCountryCode,
+      public_phone: input.publicPhone ?? "",
+      website_url: input.websiteUrl ?? "",
+      social_links: input.socialLinks,
+      logo_url: input.logoUrl ?? "",
+      cover_url: input.coverUrl ?? "",
+      seo_title: input.seoTitle || input.displayName,
+      seo_description: input.seoDescription || input.tagline || input.overview.slice(0, 155),
+    })
+    .eq("id", id)
+    .is("deleted_at", null);
+
+  if (!ctx.isAdmin) {
+    updateQuery = updateQuery
+      .eq("owner_user_id", ctx.userId)
+      .in("editorial_status", ["draft", "changes_requested"]);
+  }
+
+  const { data: updated, error: updateErr } = await updateQuery.select("*").maybeSingle();
+
+  if (updateErr) {
+    return NextResponse.json(
+      { error: "Failed to update profile" },
+      { status: 500 }
+    );
+  }
+
+  if (!updated) {
+    return NextResponse.json(
+      { error: "Profile state changed and can no longer be edited in its current editorial status." },
+      { status: 409 }
+    );
+  }
+
+  // Update dynamic field values
+  const fieldEntries = Object.entries(input.fieldValues ?? {});
+  if (fieldEntries.length > 0) {
+    const { data: catFields } = await admin
+      .from("category_fields")
+      .select("id, field_key")
+      .eq("category_id", existing.category_id);
+
+    const fieldMap = new Map((catFields ?? []).map((f) => [f.field_key, f.id]));
+    const rows = fieldEntries
+      .filter(([key]) => fieldMap.has(key))
+      .map(([key, val]) => ({
+        profile_id: id,
+        field_id: fieldMap.get(key)!,
+        value_text: typeof val === "string" || typeof val === "number" || typeof val === "boolean" ? String(val) : null,
+        value_json: Array.isArray(val) || (typeof val === "object" && val !== null) ? val : null,
+      }));
+
+    if (rows.length > 0) {
+      await admin.from("profile_field_values").upsert(rows, { onConflict: "profile_id,field_id" });
+    }
+  }
+
+  // Replace sections
+  await admin.from("profile_sections").delete().eq("profile_id", id);
+  if (input.sections.length > 0) {
+    await admin.from("profile_sections").insert(
+      input.sections.map((s, idx) => ({
+        profile_id: id,
+        section_type: s.section_type,
+        title: s.title,
+        content: s.content,
+        sort_order: s.sort_order ?? idx,
+        is_visible: s.is_visible,
+      }))
+    );
+  }
+
+  return NextResponse.json({ profile: updated });
+}

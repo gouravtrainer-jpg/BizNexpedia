@@ -1,0 +1,174 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getCurrentUserContext } from "@/lib/auth/rbac";
+import { getAccountSubscriptionConfig } from "@/lib/subscriptions/account-entitlements";
+import { verifyRazorpayPaymentSignature } from "@/lib/razorpay/client";
+import { dispatchNotification } from "@/lib/notifications/dispatcher";
+import { logAuditEvent } from "@/lib/security/audit";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
+import { isSupabaseConfigured } from "@/lib/utils";
+
+const articleVerifySchema = z.object({
+  razorpay_order_id: z.string().min(6),
+  razorpay_payment_id: z.string().min(6),
+  razorpay_signature: z.string().min(10),
+});
+
+export async function POST(request: Request) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ error: "Database not configured" }, { status: 503 });
+  }
+
+  const ctx = await getCurrentUserContext();
+  if (!ctx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (process.env.PAYMENT_MODE?.trim().toLowerCase() === "manual") {
+    return NextResponse.json(
+      { error: "Online Razorpay checkout is disabled while manual payment mode is active." },
+      { status: 503 }
+    );
+  }
+
+  const ip = getClientIp(request);
+  const rl = await checkRateLimit(`article:sub:verify:${ctx.userId}:${ip}`, 15, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Too many verification attempts." }, { status: 429 });
+  }
+
+  const parsed = articleVerifySchema.safeParse(await request.json().catch(() => ({})));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid payment verification payload." }, { status: 400 });
+  }
+
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = parsed.data;
+  const isValid = verifyRazorpayPaymentSignature({
+    orderId: razorpay_order_id,
+    paymentId: razorpay_payment_id,
+    signature: razorpay_signature,
+  });
+
+  if (!isValid) {
+    return NextResponse.json({ error: "Payment signature verification failed." }, { status: 400 });
+  }
+
+  let admin: ReturnType<typeof createAdminClient>;
+  try {
+    admin = createAdminClient();
+  } catch {
+    return NextResponse.json(
+      { error: "Payment service is currently unavailable." },
+      { status: 503 }
+    );
+  }
+  const { data: paymentRow } = await admin
+    .from("article_payments")
+    .select("*")
+    .eq("razorpay_order_id", razorpay_order_id)
+    .eq("user_id", ctx.userId)
+    .maybeSingle();
+
+  if (!paymentRow) {
+    return NextResponse.json({ error: "Matching article payment order not found." }, { status: 404 });
+  }
+
+  if (paymentRow.status === "refunded") {
+    return NextResponse.json({ error: "Cannot verify a refunded payment." }, { status: 409 });
+  }
+
+  if (paymentRow.status === "paid" && paymentRow.razorpay_signature_verified) {
+    return NextResponse.json({ ok: true, alreadyProcessed: true });
+  }
+
+  const cfg = await getAccountSubscriptionConfig(admin);
+  const now = new Date();
+  const endsAt = new Date(now.getTime() + Math.max(1, cfg.validity_days) * 86400_000);
+
+  const { data: claimed, error: claimErr } = await admin
+    .from("article_payments")
+    .update({
+      razorpay_payment_id,
+      razorpay_signature_verified: true,
+      status: "paid",
+      paid_at: now.toISOString(),
+    })
+    .eq("id", paymentRow.id)
+    .in("status", ["pending", "failed"])
+    .select("id")
+    .maybeSingle();
+
+  if (claimErr) {
+    return NextResponse.json({ error: "Failed to record payment verification." }, { status: 500 });
+  }
+
+  if (!claimed) {
+    return NextResponse.json({ ok: true, alreadyProcessed: true });
+  }
+
+  const planName =
+    paymentRow.plan_code === "business_premium_annual"
+      ? "Business Premium (Annual)"
+      : paymentRow.plan_code === "individual_premium_annual"
+      ? "Individual Premium (Annual)"
+      : "Author Media & Photo Annual Plan";
+
+  // Activate Account Subscription ONLY (NEVER grants editorial approval automatically!)
+  let subInsert = await admin.from("article_subscriptions").insert({
+    user_id: ctx.userId,
+    payment_id: paymentRow.id,
+    plan_code: paymentRow.plan_code,
+    plan_name: planName,
+    status: "active",
+    storage_quota_bytes: cfg.max_premium_storage_bytes,
+    max_images_per_article: cfg.max_images_per_article,
+    max_image_size_bytes: cfg.max_image_size_bytes,
+    starts_at: now.toISOString(),
+    ends_at: endsAt.toISOString(),
+    grant_source: "razorpay",
+  });
+
+  if (
+    subInsert.error &&
+    (subInsert.error.code === "42703" || (subInsert.error.message ?? "").includes("grant_source"))
+  ) {
+    subInsert = await admin.from("article_subscriptions").insert({
+      user_id: ctx.userId,
+      payment_id: paymentRow.id,
+      plan_code: paymentRow.plan_code,
+      plan_name: planName,
+      status: "active",
+      storage_quota_bytes: cfg.max_premium_storage_bytes,
+      max_images_per_article: cfg.max_images_per_article,
+      max_image_size_bytes: cfg.max_image_size_bytes,
+      starts_at: now.toISOString(),
+      ends_at: endsAt.toISOString(),
+    });
+  }
+
+  const subErr = subInsert.error;
+  if (subErr && subErr.code !== "23505") {
+    return NextResponse.json({ error: "Failed to activate subscription." }, { status: 500 });
+  }
+
+  await dispatchNotification({
+    userId: ctx.userId,
+    type: "article_subscription_activated",
+    title: `${planName} Activated`,
+    message: `Your ${planName} is active until ${endsAt.toLocaleDateString("en-IN")}. Editorial review remains independent.`,
+    actionUrl: "/dashboard/billing",
+    recipientEmail: ctx.email,
+  });
+
+  await logAuditEvent({
+    actorId: ctx.userId,
+    actorRole: "contributor",
+    action: "article.payment.verified",
+    entityType: "article_payment",
+    entityId: paymentRow.id,
+    details: { razorpay_order_id, razorpay_payment_id },
+    ipAddress: ip,
+  });
+
+  return NextResponse.json({ ok: true, subscriptionEndsAt: endsAt.toISOString() });
+}

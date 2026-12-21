@@ -1,0 +1,447 @@
+import {
+  BadgeCheck,
+  Calendar,
+  ExternalLink,
+  Globe,
+  Mail,
+  MapPin,
+  Phone,
+  ShieldCheck,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ContactTrackLink } from "@/components/public/contact-track-link";
+import { MemberAvatar } from "@/components/shared/member-avatar";
+import { sanitizeExternalUrl } from "@/lib/utils";
+import type {
+  AccountType,
+  Category,
+  CategoryField,
+  Profile,
+  ProfileFieldValue,
+  ProfileMedia,
+  ProfileSection,
+} from "@/types/database";
+
+interface PublicProfileViewProps {
+  profile: Profile;
+  category?: Category | null;
+  fieldValues: Array<ProfileFieldValue & { field?: CategoryField | null }>;
+  sections: ProfileSection[];
+  media: ProfileMedia[];
+  isPreview?: boolean;
+  canDisplayPremiumContact?: boolean;
+  accountType?: AccountType;
+  isPremiumActive?: boolean;
+  onContactTrackProfileId?: string;
+}
+
+function buildWhatsappHref(raw?: string): string | null {
+  if (!raw || !raw.trim()) return null;
+  const trimmed = raw.trim();
+  const url = sanitizeExternalUrl(trimmed);
+  if (url) return url;
+  const digits = trimmed.replace(/[^0-9]/g, "");
+  return digits.length >= 6 ? `https://wa.me/${digits}` : null;
+}
+
+export function PublicProfileView({
+  profile,
+  category,
+  fieldValues,
+  sections,
+  media,
+  isPreview = false,
+  canDisplayPremiumContact = true,
+  accountType,
+  isPremiumActive = false,
+}: PublicProfileViewProps) {
+  const safeWebsite = canDisplayPremiumContact ? sanitizeExternalUrl(profile.website_url) : null;
+  const whatsappHref = canDisplayPremiumContact
+    ? buildWhatsappHref(profile.social_links?.whatsapp)
+    : null;
+  const googleMapsHref = canDisplayPremiumContact
+    ? sanitizeExternalUrl(profile.social_links?.google_maps)
+    : null;
+  const gallery = media.filter((m) => m.media_type === "gallery");
+  const isVerified = profile.verification_status === "verified";
+  const categorySlug = category?.slug ?? "business";
+
+  const publicFields = fieldValues.filter((fv) => {
+    if (!fv.field?.is_public) return false;
+    if (Array.isArray(fv.value_json)) return fv.value_json.length > 0;
+    return Boolean(fv.value_text && fv.value_text.trim().length > 0);
+  });
+
+  const socialEntries = canDisplayPremiumContact
+    ? Object.entries(profile.social_links ?? {})
+        .filter(([platform]) => platform !== "whatsapp" && platform !== "google_maps")
+        .map(([platform, url]) => ({
+          platform,
+          url: sanitizeExternalUrl(typeof url === "string" ? url : ""),
+        }))
+        .filter((item): item is { platform: string; url: string } => Boolean(item.url))
+    : [];
+
+  const fullLocation = (
+    canDisplayPremiumContact
+      ? [
+          profile.address_line1,
+          profile.address_line2,
+          profile.city,
+          profile.district,
+          profile.state,
+          profile.pin_code,
+          profile.country,
+        ]
+      : [profile.city, profile.state, profile.country]
+  )
+    .filter(Boolean)
+    .join(", ");
+
+  return (
+    <div className="bg-slate-50 pb-16">
+      {isPreview && (
+        <div className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-center text-xs font-medium text-amber-900">
+          Preview Mode — This is how the profile appears once published by BizNexpedia editors.
+        </div>
+      )}
+
+      {/* Cover Banner */}
+      <div className="relative h-48 w-full bg-gradient-to-r from-navy-900 via-navy-800 to-royal-900 sm:h-64">
+        {profile.cover_url && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={profile.cover_url}
+            alt={`${profile.display_name} cover banner`}
+            className="h-full w-full object-cover opacity-85"
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-navy-900/70 to-transparent" />
+      </div>
+
+      <div className="mx-auto -mt-14 max-w-6xl px-4 sm:px-6 lg:px-8">
+        {/* Identity Header Card */}
+        <Card className="relative overflow-hidden border-slate-200 shadow-md">
+          <CardContent className="p-6 sm:p-8">
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+                <MemberAvatar
+                  src={profile.logo_url}
+                  name={profile.display_name}
+                  accountType={accountType ?? (categorySlug === "individual" ? "individual" : "business")}
+                  isPremiumActive={isPremiumActive}
+                  size="xl"
+                  shape={categorySlug === "individual" ? "circle" : "rounded"}
+                />
+
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="royal">{category?.singular_name || "Profile"}</Badge>
+                    <Badge variant="outline" className="font-mono text-[11px]">
+                      ID: {profile.biznex_id}
+                    </Badge>
+                    {isVerified && (
+                      <Badge variant="gold" className="gap-1">
+                        <BadgeCheck className="h-3.5 w-3.5 text-gold-600" />
+                        Verified Profile
+                      </Badge>
+                    )}
+                    {profile.publication_status === "published" && (
+                      <Badge variant="success">Published Entry</Badge>
+                    )}
+                  </div>
+
+                  <h1 className="mt-2 font-serif text-3xl font-bold text-navy-900 sm:text-4xl">
+                    {profile.display_name}
+                  </h1>
+
+                  {profile.tagline && (
+                    <p className="mt-1 text-base text-slate-600">{profile.tagline}</p>
+                  )}
+
+                  <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-500">
+                    {profile.primary_industry_or_role && (
+                      <span className="font-semibold text-navy-800">
+                        {profile.primary_industry_or_role}
+                      </span>
+                    )}
+                    {(profile.city || profile.state) && (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3.5 w-3.5 text-royal-600" />
+                        {[profile.city, profile.state, profile.country]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </span>
+                    )}
+                    {profile.established_year && (
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                        {categorySlug === "individual" ? "Active since" : "Established"}{" "}
+                        {profile.established_year}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {safeWebsite && (
+                <ContactTrackLink
+                  profileId={profile.id}
+                  isPreview={isPreview}
+                  href={safeWebsite}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-royal-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-royal-700"
+                >
+                  <Globe className="h-4 w-4" />
+                  Official Website
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </ContactTrackLink>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Main Content Grid — adapts subtly by category context */}
+        <div className="mt-8 grid gap-8 lg:grid-cols-3">
+          {/* Left 2 Columns: Encyclopedia Knowledge Body */}
+          <div className="space-y-6 lg:col-span-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="font-serif text-xl">
+                  {categorySlug === "individual"
+                    ? "Biography & Overview"
+                    : categorySlug === "institution"
+                    ? "Institutional Overview"
+                    : "Overview"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm leading-relaxed text-slate-700">
+                <p className="whitespace-pre-line font-medium text-navy-900">
+                  {profile.overview || "No overview provided yet."}
+                </p>
+                {profile.description && (
+                  <p className="whitespace-pre-line border-t border-slate-100 pt-4 text-slate-600">
+                    {profile.description}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Category-Specific Structured Attributes */}
+            {publicFields.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="font-serif text-xl">
+                    {category?.singular_name || "Profile"} Specifications
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="grid gap-5 sm:grid-cols-2">
+                  {publicFields.map((item) => {
+                    const isArray = Array.isArray(item.value_json);
+                    return (
+                      <div
+                        key={item.id}
+                        className={
+                          item.field?.field_type === "textarea"
+                            ? "sm:col-span-2"
+                            : ""
+                        }
+                      >
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          {item.field?.label}
+                        </p>
+                        {isArray ? (
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {(item.value_json as string[]).map((tag) => (
+                              <Badge key={tag} variant="neutral">
+                                {tag}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="mt-1 whitespace-pre-line text-sm text-navy-900">
+                            {item.value_text}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Modular Sections */}
+            {sections
+              .filter((s) => s.is_visible)
+              .map((sec) => (
+                <Card key={sec.id}>
+                  <CardHeader>
+                    <CardTitle className="font-serif text-xl">{sec.title}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                      {sec.content}
+                    </p>
+                  </CardContent>
+                </Card>
+              ))}
+
+            {/* Image Gallery */}
+            {gallery.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="font-serif text-xl">Media Gallery</CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                  {gallery.map((img) => (
+                    <div
+                      key={img.id}
+                      className="overflow-hidden rounded-lg border border-slate-200 bg-white"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={img.public_url}
+                        alt={img.alt_text || profile.display_name}
+                        className="h-36 w-full object-cover"
+                        loading="lazy"
+                      />
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+          </div>
+
+          {/* Right Column: Fact Box, Location & Contact */}
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Profile Record & Trust</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">BizNexpedia ID</span>
+                  <span className="font-mono font-semibold text-navy-900">
+                    {profile.biznex_id}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Category</span>
+                  <span className="font-medium text-navy-900">
+                    {category?.singular_name || "Profile"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Verification</span>
+                  <span className="inline-flex items-center gap-1 font-medium text-navy-900">
+                    {isVerified ? (
+                      <>
+                        <ShieldCheck className="h-4 w-4 text-gold-600" />
+                        Verified
+                      </>
+                    ) : (
+                      "Standard Editorial"
+                    )}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Location & Contact</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm text-slate-700">
+                {fullLocation && (
+                  <div className="flex items-start gap-2.5">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-royal-600" />
+                    <div className="space-y-1">
+                      <span>{fullLocation}</span>
+                      {googleMapsHref && (
+                        <div>
+                          <ContactTrackLink
+                            profileId={profile.id}
+                            isPreview={isPreview}
+                            href={googleMapsHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-royal-600 hover:underline"
+                          >
+                            View on Google Maps <ExternalLink className="h-3 w-3" />
+                          </ContactTrackLink>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {canDisplayPremiumContact && profile.public_email && (
+                  <div className="flex items-center gap-2.5">
+                    <Mail className="h-4 w-4 shrink-0 text-royal-600" />
+                    <ContactTrackLink
+                      profileId={profile.id}
+                      isPreview={isPreview}
+                      href={`mailto:${profile.public_email}`}
+                      className="truncate text-royal-600 hover:underline"
+                    >
+                      {profile.public_email}
+                    </ContactTrackLink>
+                  </div>
+                )}
+                {canDisplayPremiumContact && profile.public_phone && (
+                  <div className="flex items-center gap-2.5">
+                    <Phone className="h-4 w-4 shrink-0 text-royal-600" />
+                    <span>
+                      {profile.public_phone_country_code} {profile.public_phone}
+                    </span>
+                  </div>
+                )}
+                {whatsappHref && (
+                  <div className="flex items-center gap-2.5">
+                    <Globe className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <ContactTrackLink
+                      profileId={profile.id}
+                      isPreview={isPreview}
+                      href={whatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-emerald-700 hover:underline"
+                    >
+                      Connect on WhatsApp
+                    </ContactTrackLink>
+                  </div>
+                )}
+                {!canDisplayPremiumContact && (
+                  <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                    Direct contact details (phone, WhatsApp, Instagram, website &amp; Google Maps) are shown only on active Premium accounts.
+                  </p>
+                )}
+                {socialEntries.length > 0 && (
+                  <div className="border-t border-slate-100 pt-3">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Official Channels
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {socialEntries.map((s) => (
+                        <a
+                          key={s.platform}
+                          href={s.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium capitalize text-navy-800 hover:border-royal-300 hover:text-royal-600"
+                        >
+                          {s.platform}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
