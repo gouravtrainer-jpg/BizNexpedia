@@ -126,6 +126,16 @@ export function PublicFooter() {
               opportunity.
             </p>
 
+            <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold-400/50 bg-gold-400/15 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-gold-200 shadow-[0_0_20px_rgba(210,171,57,0.16)]">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold-300" aria-hidden="true" />
+              <span>
+                Product By{" "}
+                <strong className="font-bold text-gold-300">
+                  Shridha Brandlift Technologies
+                </strong>
+              </span>
+            </div>
+
             <div
               aria-hidden="true"
               className="mt-6 h-[1.5px] w-full max-w-[240px] rounded-full bg-gradient-to-r from-gold-400/80 via-gold-300/40 to-transparent"

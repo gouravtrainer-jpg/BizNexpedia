@@ -81,6 +81,8 @@ describe("BizNexpedia PublicFooter — Branding, Navigation, and Removed Develop
     expect(html).not.toContain("About Me:");
     expect(html).not.toContain("vaibhav-gadhave.jpg");
 
+    expect(html).toContain("Product By");
+    expect(html).toContain("Shridha Brandlift Technologies");
     expect(html).toContain(`© ${new Date().getFullYear()} BizNexpedia. All rights reserved.`);
     expect(html).toContain("Designed &amp; Developed with");
     expect(html).toContain("Vaibhav Gadhave");
