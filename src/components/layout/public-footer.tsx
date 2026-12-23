@@ -1,13 +1,10 @@
-import Image from "next/image";
 import Link from "next/link";
 import {
   BookOpen,
   ChevronRight,
-  Code2,
   Compass,
   Globe,
   Headset,
-  Laptop,
   Mail,
 } from "lucide-react";
 
@@ -25,25 +22,6 @@ const SUPPORT_LINKS = [
   { label: "Privacy Policy", href: "/privacy" },
   { label: "Terms & Conditions", href: "/terms" },
 ] as const;
-
-const DEVELOPER_TAGS = [
-  "Web Development",
-  "Technology",
-  "Innovation",
-] as const;
-
-function GitHubIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
-    </svg>
-  );
-}
 
 function LinkedInIcon({ className }: { className?: string }) {
   return (
@@ -76,9 +54,6 @@ export function PublicFooter() {
   const currentYear = new Date().getFullYear();
 
   const websiteHref = process.env.NEXT_PUBLIC_SOCIAL_WEBSITE_URL || "/";
-  const githubHref =
-    process.env.NEXT_PUBLIC_SOCIAL_GITHUB_URL ||
-    "https://github.com/gouravtrainer-jpg/BizNexpedia";
   const linkedinHref =
     process.env.NEXT_PUBLIC_SOCIAL_LINKEDIN_URL || "https://www.linkedin.com";
   const youtubeHref =
@@ -93,7 +68,7 @@ export function PublicFooter() {
       />
       <svg
         aria-hidden="true"
-        viewBox="0 0 1440 420"
+        viewBox="0 0 1440 360"
         fill="none"
         preserveAspectRatio="none"
         className="pointer-events-none absolute inset-0 h-full w-full opacity-30"
@@ -110,7 +85,7 @@ export function PublicFooter() {
           strokeOpacity="0.65"
         />
         <path
-          d="M-40 360 C 260 280, 620 420, 980 340 C 1220 285, 1360 355, 1500 300"
+          d="M-40 300 C 260 220, 620 360, 980 280 C 1220 225, 1360 295, 1500 240"
           stroke="url(#footerGoldWaveBottom)"
           strokeWidth="1.1"
         />
@@ -128,11 +103,11 @@ export function PublicFooter() {
         </defs>
       </svg>
 
-      {/* Main Three-Column Footer Content */}
+      {/* Main Footer Content */}
       <div className="relative z-10 mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-14">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-12 lg:items-start lg:gap-8">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-12 lg:items-start lg:gap-12">
           {/* Column 1: BizNexpedia Branding */}
-          <div className="flex flex-col items-center text-center md:col-span-5 md:items-start md:text-left lg:col-span-4">
+          <div className="flex flex-col items-center text-center md:col-span-5 md:items-start md:text-left lg:col-span-5">
             <Link href="/" className="group inline-flex items-center gap-3">
               <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-gold-400/40 bg-navy-800/90 text-gold-300 shadow-[0_0_20px_rgba(210,171,57,0.18)] transition-transform duration-300 group-hover:scale-105">
                 <BookOpen className="h-6 w-6 stroke-[2]" aria-hidden="true" />
@@ -146,7 +121,7 @@ export function PublicFooter() {
               Knowledge. Discovery. Opportunity.
             </p>
 
-            <p className="mt-3 max-w-sm text-sm leading-relaxed text-slate-300/90">
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-300/90">
               Empowering individuals and businesses through knowledge, visibility and
               opportunity.
             </p>
@@ -168,17 +143,6 @@ export function PublicFooter() {
               >
                 <Globe className="h-4 w-4" aria-hidden="true" />
               </Link>
-
-              <a
-                href={githubHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="BizNexpedia on GitHub"
-                title="GitHub"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-gold-400/25 bg-[#0e2042] text-slate-200 transition-all duration-200 hover:-translate-y-0.5 hover:border-gold-300 hover:bg-gold-400/15 hover:text-gold-300"
-              >
-                <GitHubIcon className="h-4 w-4" />
-              </a>
 
               <a
                 href={linkedinHref}
@@ -207,7 +171,7 @@ export function PublicFooter() {
           {/* Column 2: Website Navigation (Explore & Support) */}
           <nav
             aria-label="Footer Navigation"
-            className="grid grid-cols-2 gap-6 sm:gap-8 md:col-span-7 lg:col-span-3"
+            className="grid grid-cols-2 gap-8 sm:gap-12 md:col-span-7 lg:col-span-7"
           >
             <div>
               <h3 className="flex items-center gap-2 text-sm font-bold tracking-wide text-white">
@@ -265,71 +229,6 @@ export function PublicFooter() {
               </div>
             </div>
           </nav>
-
-          {/* Column 3: Meet the Developer Card */}
-          <div className="md:col-span-12 lg:col-span-5">
-            <section
-              aria-label="Meet the Developer"
-              className="group rounded-2xl border border-gold-400/35 bg-gradient-to-br from-[#0a1c3c]/95 via-[#07152e]/95 to-[#050f22]/95 p-5 shadow-[0_20px_50px_rgba(2,6,23,0.5)] transition-all duration-300 hover:-translate-y-0.5 hover:border-gold-300/60 hover:shadow-[0_18px_45px_rgba(210,171,57,0.12)] sm:p-6"
-            >
-              <div className="flex items-center justify-center gap-2 sm:justify-start">
-                <Code2 className="h-5 w-5 text-gold-300" aria-hidden="true" />
-                <h3 className="text-base font-bold tracking-tight text-white sm:text-lg">
-                  Meet the Developer
-                </h3>
-              </div>
-
-              <div className="mt-4 flex flex-col items-center gap-4 text-center sm:flex-row sm:items-center sm:text-left">
-                <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border-2 border-gold-300 bg-navy-800 ring-4 ring-gold-400/15 sm:h-28 sm:w-28">
-                  <Image
-                    src="/images/vaibhav-gadhave.jpg"
-                    alt="Vaibhav Gadhave, Website Developer of BizNexpedia"
-                    width={112}
-                    height={112}
-                    unoptimized
-                    className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
-                  />
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <p className="font-serif text-lg font-bold tracking-tight text-white sm:text-xl">
-                    Vaibhav Gadhave
-                  </p>
-                  <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-[#f3cf63] via-[#ecc348] to-[#dfb02d] px-3 py-1 text-xs font-bold text-[#071426] shadow-sm">
-                    <Laptop className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Website Developer</span>
-                  </div>
-                  <p className="mt-2 text-xs font-medium text-slate-300 sm:text-[13px]">
-                    Software Developer | Technology Enthusiast
-                  </p>
-                </div>
-              </div>
-
-              <div
-                aria-hidden="true"
-                className="my-4 h-px bg-gradient-to-r from-transparent via-slate-600/70 to-transparent"
-              />
-
-              <p className="text-center text-xs leading-relaxed text-slate-200/95 sm:text-left sm:text-[13px]">
-                <span className="font-semibold text-gold-300">About Me: </span>
-                &ldquo;I am Vaibhav Gadhave, the person behind the design and
-                development of BizNexpedia. I built this platform with a vision to
-                connect knowledge, discovery, and opportunity through technology and
-                innovation.&rdquo;
-              </p>
-
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                {DEVELOPER_TAGS.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-slate-500/45 bg-[#0d2144]/85 px-3 py-1 text-[11px] font-medium text-slate-200 transition-colors duration-200 hover:border-gold-400/50 hover:text-gold-200"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </section>
-          </div>
         </div>
       </div>
 

@@ -1,5 +1,3 @@
-import fs from "fs";
-import path from "path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,11 +18,10 @@ vi.mock("next/link", () => ({
 
 import { PublicFooter } from "@/components/layout/public-footer";
 
-describe("Premium BizNexpedia PublicFooter & Developer Profile Card", () => {
+describe("BizNexpedia PublicFooter — Branding, Navigation, and Removed Developer/GitHub Controls", () => {
   beforeEach(() => {
     delete process.env.SUPPORT_EMAIL;
     delete process.env.NEXT_PUBLIC_SOCIAL_WEBSITE_URL;
-    delete process.env.NEXT_PUBLIC_SOCIAL_GITHUB_URL;
     delete process.env.NEXT_PUBLIC_SOCIAL_LINKEDIN_URL;
     delete process.env.NEXT_PUBLIC_SOCIAL_YOUTUBE_URL;
   });
@@ -33,7 +30,7 @@ describe("Premium BizNexpedia PublicFooter & Developer Profile Card", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders BizNexpedia branding, unique Explore & Support routes, social icons, and support email", () => {
+  it("renders BizNexpedia branding, Explore & Support routes, Website/LinkedIn/YouTube links, and support email", () => {
     const html = renderToStaticMarkup(React.createElement(PublicFooter));
 
     // Branding
@@ -44,12 +41,12 @@ describe("Premium BizNexpedia PublicFooter & Developer Profile Card", () => {
       "Empowering individuals and businesses through knowledge, visibility and opportunity."
     );
 
-    // Social media links
+    // Social media links (Website, LinkedIn, YouTube — GitHub removed)
     expect(html).toContain('aria-label="BizNexpedia Website"');
-    expect(html).toContain('aria-label="BizNexpedia on GitHub"');
-    expect(html).toContain("https://github.com/gouravtrainer-jpg/BizNexpedia");
     expect(html).toContain('aria-label="BizNexpedia on LinkedIn"');
     expect(html).toContain('aria-label="BizNexpedia on YouTube"');
+    expect(html).not.toContain("GitHub");
+    expect(html).not.toContain("github.com");
 
     // Explore group
     expect(html).toContain('href="/articles"');
@@ -76,41 +73,16 @@ describe("Premium BizNexpedia PublicFooter & Developer Profile Card", () => {
     expect(new Set(listHrefs).size).toBe(9);
   });
 
-  it("renders Meet the Developer card with local Vaibhav Gadhave portrait, required bio, tags, and zero forbidden terms", () => {
+  it("omits the Meet the Developer card and keeps the copyright bar intact", () => {
     const html = renderToStaticMarkup(React.createElement(PublicFooter));
 
-    expect(html).toContain("Meet the Developer");
-    expect(html).toContain("Vaibhav Gadhave");
-    expect(html).toContain("Website Developer");
-    expect(html).toContain("Software Developer | Technology Enthusiast");
-    expect(html).toContain("About Me:");
-    expect(html).toContain(
-      "I am Vaibhav Gadhave, the person behind the design and development of BizNexpedia. I built this platform with a vision to connect knowledge, discovery, and opportunity through technology and innovation."
-    );
-    expect(html).toContain("Web Development");
-    expect(html).toContain("Technology");
-    expect(html).toContain("Innovation");
+    expect(html).not.toContain("Meet the Developer");
+    expect(html).not.toContain("Website Developer");
+    expect(html).not.toContain("About Me:");
+    expect(html).not.toContain("vaibhav-gadhave.jpg");
 
-    // Portrait img + asset verification on disk
-    expect(html).toContain('src="/images/vaibhav-gadhave.jpg"');
-    expect(html).toContain('alt="Vaibhav Gadhave, Website Developer of BizNexpedia"');
-    const portraitPath = path.join(
-      process.cwd(),
-      "public",
-      "images",
-      "vaibhav-gadhave.jpg"
-    );
-    expect(fs.existsSync(portraitPath)).toBe(true);
-    expect(fs.statSync(portraitPath).size).toBeGreaterThan(10_000);
-
-    // Strictly exclude forbidden words requested by owner
-    expect(html).not.toMatch(/\bFounder\b/i);
-    expect(html).not.toMatch(/\bCreator\b/i);
-    expect(html).not.toMatch(/\bB\.?\s*Tech\b/i);
-    expect(html).not.toMatch(/\bComputer Technology\b/i);
-
-    // Bottom copyright section
     expect(html).toContain(`© ${new Date().getFullYear()} BizNexpedia. All rights reserved.`);
     expect(html).toContain("Designed &amp; Developed with");
+    expect(html).toContain("Vaibhav Gadhave");
   });
 });
