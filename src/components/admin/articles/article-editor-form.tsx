@@ -26,6 +26,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DeleteArticleDialog } from "@/components/articles/delete-article-dialog";
 import { EditorialStatusBadge, PublicationStatusBadge } from "@/components/shared/status-badges";
 import { sanitizeArticleHtml } from "@/lib/articles/sanitize";
 import type {
@@ -49,6 +50,8 @@ interface ArticleEditorProps {
   canUploadMedia?: boolean;
   uploadDenialReason?: string | null;
   maxImagesPerArticle?: number;
+  canDeleteArticle?: boolean;
+  deleteRedirectHref?: string;
 }
 
 interface UploadQueueItem {
@@ -101,6 +104,8 @@ export function ArticleEditorForm({
   canUploadMedia = true,
   uploadDenialReason = null,
   maxImagesPerArticle = 10,
+  canDeleteArticle = false,
+  deleteRedirectHref = "/dashboard/articles",
 }: ArticleEditorProps) {
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -774,6 +779,16 @@ export function ArticleEditorForm({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {articleId && initialArticle && canDeleteArticle && (
+            <DeleteArticleDialog
+              articleId={articleId}
+              title={initialArticle.title}
+              slug={initialArticle.slug}
+              editorialStatus={editorialStatus}
+              publicationStatus={initialArticle.publication_status}
+              redirectHref={deleteRedirectHref}
+            />
+          )}
           {articleId && isEditorialStaff && (
             <Button asChild variant="outline" size="sm">
               <Link href={`/admin/articles/${articleId}/preview`}>

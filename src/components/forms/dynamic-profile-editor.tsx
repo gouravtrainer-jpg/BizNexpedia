@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -16,9 +16,17 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { INDIA_STATES_AND_UTS, PHONE_COUNTRY_CODES, formatInrFromPaise } from "@/lib/india/constants";
+import { PHONE_COUNTRY_CODES, formatInrFromPaise } from "@/lib/india/constants";
+import {
+  SUPPORTED_COUNTRIES,
+  getIndiaCitySeedOptions,
+  getIndiaDistrictsForState,
+  getIndiaStatesAndUts,
+  isIndiaCountry,
+} from "@/lib/india/locations";
 import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
 import { ProfileEditRequestControls } from "@/components/dashboard/profile-edit-request-controls";
+import { SearchableCombobox } from "@/components/ui/searchable-combobox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -146,6 +154,160 @@ export function DynamicProfileEditor({
   const [autosaveStatus, setAutosaveStatus] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const [fetchedCityOptions, setFetchedCityOptions] = useState<string[]>([]);
+  const [queriedCityOptions, setQueriedCityOptions] = useState<string[]>([]);
+  const [citiesLoading, setCitiesLoading] = useState(false);
+  const [citiesUnavailableMessage, setCitiesUnavailableMessage] = useState<string | null>(null);
+
+  const isIndiaLocation = isIndiaCountry(country);
+  const indiaStateOptions = useMemo(
+    () => getIndiaStatesAndUts().map((s) => s.name),
+    []
+  );
+  const indiaDistrictOptions = useMemo(
+    () => (isIndiaLocation ? getIndiaDistrictsForState(state).map((d) => d.name) : []),
+    [isIndiaLocation, state]
+  );
+  const indiaCitySeedOptions = useMemo(
+    () => (isIndiaLocation ? getIndiaCitySeedOptions(state, district) : []),
+    [district, isIndiaLocation, state]
+  );
+  const cityOptions = useMemo(() => {
+    if (!isIndiaLocation) return [];
+    const merged = new Map<string, string>();
+    for (const item of [...indiaCitySeedOptions, ...fetchedCityOptions, ...queriedCityOptions]) {
+      const normalized = item.trim();
+      if (!normalized) continue;
+      const key = normalized.toLowerCase();
+      if (!merged.has(key)) {
+        merged.set(key, normalized);
+      }
+    }
+    return Array.from(merged.values());
+  }, [fetchedCityOptions, indiaCitySeedOptions, isIndiaLocation, queriedCityOptions]);
+
+  useEffect(() => {
+    if (!isIndiaLocation || (!state.trim() && !district.trim())) {
+      setFetchedCityOptions([]);
+      setQueriedCityOptions([]);
+      setCitiesLoading(false);
+      setCitiesUnavailableMessage(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setCitiesLoading(true);
+      setCitiesUnavailableMessage(null);
+      try {
+        const params = new URLSearchParams({
+          type: "cities",
+          country: country || "India",
+          state: state.trim(),
+          district: district.trim(),
+          limit: "400",
+        });
+        const res = await fetch(`/api/locations?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          throw new Error("Location lookup failed");
+        }
+        const json = (await res.json()) as { items?: string[] };
+        if (!controller.signal.aborted) {
+          setFetchedCityOptions(Array.isArray(json.items) ? json.items : []);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        if (!controller.signal.aborted) {
+          setFetchedCityOptions([]);
+          setCitiesUnavailableMessage(
+            "Extended city list unavailable — showing core suggestions or enter manually."
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setCitiesLoading(false);
+        }
+      }
+    }, 100);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [country, district, isIndiaLocation, state]);
+
+  useEffect(() => {
+    const cleanCityQuery = city.trim();
+    if (!isIndiaLocation || !state.trim() || cleanCityQuery.length < 2) {
+      setQueriedCityOptions([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({
+          type: "cities",
+          country: country || "India",
+          state: state.trim(),
+          district: district.trim(),
+          q: cleanCityQuery,
+          limit: "150",
+        });
+        const res = await fetch(`/api/locations?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as { items?: string[] };
+        if (!controller.signal.aborted && Array.isArray(json.items)) {
+          setQueriedCityOptions(json.items);
+        }
+      } catch {
+        // Non-fatal; base suggestions & manual entry stay active
+      }
+    }, 180);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [city, country, district, isIndiaLocation, state]);
+
+  function handleCountryChange(nextCountry: string) {
+    const wasIndia = isIndiaCountry(country);
+    const willBeIndia = isIndiaCountry(nextCountry);
+    setCountry(nextCountry);
+
+    if (wasIndia && !willBeIndia) {
+      setState("");
+      setDistrict("");
+      setCity("");
+    } else if (!wasIndia && willBeIndia && !state.trim()) {
+      setState("Maharashtra");
+      setDistrict("");
+      setCity("");
+    }
+  }
+
+  function handleStateChange(nextState: string) {
+    if (nextState.trim().toLowerCase() !== state.trim().toLowerCase()) {
+      setDistrict("");
+      setCity("");
+    }
+    setState(nextState);
+  }
+
+  function handleDistrictChange(nextDistrict: string) {
+    if (nextDistrict.trim().toLowerCase() !== district.trim().toLowerCase()) {
+      setCity("");
+    }
+    setDistrict(nextDistrict);
+  }
 
   const selectedCategory = categories.find((c) => c.id === categoryId);
   const activeFields = categoryFields
@@ -1013,8 +1175,119 @@ export function DynamicProfileEditor({
       <Card>
         <CardHeader>
           <CardTitle>4. Location & Public Contact</CardTitle>
+          <CardDescription>
+            Select a location from searchable suggestions or enter it manually. Changing State / UT updates available districts and cities cleanly.
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-5">
+          {/* Country */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="country">Country *</Label>
+              <SearchableCombobox
+                id="country"
+                disabled={!canEdit}
+                value={country}
+                onChange={handleCountryChange}
+                options={[...SUPPORTED_COUNTRIES]}
+                placeholder="Select or enter country"
+                emptyMessage="Type any country name to use manual entry."
+              />
+            </div>
+          </div>
+
+          {/* State / UT & District */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="state">State / UT *</Label>
+              <SearchableCombobox
+                id="state"
+                disabled={!canEdit}
+                value={state}
+                onChange={handleStateChange}
+                options={isIndiaLocation ? indiaStateOptions : []}
+                placeholder={
+                  isIndiaLocation
+                    ? "Search Indian State or UT, or enter manually"
+                    : "Enter state, province, or region"
+                }
+                emptyMessage={
+                  isIndiaLocation
+                    ? "No matching State / UT — keep typing to enter manually."
+                    : "Enter your state, province, or region manually."
+                }
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="district">District</Label>
+              <SearchableCombobox
+                id="district"
+                disabled={!canEdit}
+                value={district}
+                onChange={handleDistrictChange}
+                options={indiaDistrictOptions}
+                placeholder={
+                  isIndiaLocation
+                    ? state.trim()
+                      ? `Search district in ${state.trim()} or enter manually`
+                      : "Select a State / UT first or enter district manually"
+                    : "Enter district or county (optional)"
+                }
+                emptyMessage={
+                  isIndiaLocation
+                    ? "No matching district — you can still enter your district manually."
+                    : "Enter international district or county manually."
+                }
+              />
+            </div>
+          </div>
+
+          {/* City & Postal Code */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="city">City *</Label>
+              <SearchableCombobox
+                id="city"
+                disabled={!canEdit}
+                value={city}
+                onChange={setCity}
+                options={isIndiaLocation ? cityOptions : []}
+                loading={isIndiaLocation && citiesLoading}
+                unavailableMessage={isIndiaLocation ? citiesUnavailableMessage : null}
+                placeholder={
+                  isIndiaLocation
+                    ? district.trim()
+                      ? `Search city/town in ${district.trim()} or enter manually`
+                      : state.trim()
+                      ? `Search cities in ${state.trim()} or enter manually`
+                      : "Search city/town or enter manually"
+                    : "Enter city or locality"
+                }
+                emptyMessage={
+                  isIndiaLocation
+                    ? "No matching city in dataset — type your city/town name manually."
+                    : "Enter city or locality manually."
+                }
+              />
+              <p className="text-[11px] text-slate-500">
+                Select a location or enter it manually.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="pinCode">PIN / Postal Code</Label>
+              <Input
+                id="pinCode"
+                disabled={!canEdit}
+                value={pinCode}
+                onChange={(e) => setPinCode(e.target.value)}
+                placeholder={isIndiaLocation ? "e.g., 440001" : "Postal / ZIP code"}
+              />
+            </div>
+          </div>
+
+          {/* Address Lines */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="addressLine1">Address Line 1</Label>
@@ -1038,74 +1311,8 @@ export function DynamicProfileEditor({
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="city">City *</Label>
-              <Input
-                id="city"
-                disabled={!canEdit}
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="e.g., Bengaluru"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="district">District</Label>
-              <Input
-                id="district"
-                disabled={!canEdit}
-                value={district}
-                onChange={(e) => setDistrict(e.target.value)}
-                placeholder="e.g., Bengaluru Urban"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="state">State / UT *</Label>
-              {country === "India" ? (
-                <select
-                  id="state"
-                  disabled={!canEdit}
-                  value={state}
-                  onChange={(e) => setState(e.target.value)}
-                  className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-navy-900"
-                >
-                  {INDIA_STATES_AND_UTS.map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <Input
-                  id="state"
-                  disabled={!canEdit}
-                  value={state}
-                  onChange={(e) => setState(e.target.value)}
-                />
-              )}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="pinCode">PIN / Postal Code</Label>
-              <Input
-                id="pinCode"
-                disabled={!canEdit}
-                value={pinCode}
-                onChange={(e) => setPinCode(e.target.value)}
-                placeholder="e.g., 560001"
-              />
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="country">Country</Label>
-              <Input
-                id="country"
-                disabled={!canEdit}
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-              />
-            </div>
+          {/* Public Contact Email & Phone */}
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="publicEmail">Public Contact Email</Label>
               <Input
@@ -1142,19 +1349,22 @@ export function DynamicProfileEditor({
                 />
               </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="websiteUrl">Official Website</Label>
-              <Input
-                id="websiteUrl"
-                disabled={!canEdit}
-                value={websiteUrl}
-                onChange={(e) => setWebsiteUrl(e.target.value)}
-                placeholder="https://example.in"
-              />
-            </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-4">
+          {/* Official Website */}
+          <div className="space-y-1.5">
+            <Label htmlFor="websiteUrl">Official Website</Label>
+            <Input
+              id="websiteUrl"
+              disabled={!canEdit}
+              value={websiteUrl}
+              onChange={(e) => setWebsiteUrl(e.target.value)}
+              placeholder="https://example.in"
+            />
+          </div>
+
+          {/* Social Links (2 columns) */}
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>LinkedIn URL</Label>
               <Input
@@ -1191,9 +1401,6 @@ export function DynamicProfileEditor({
                 placeholder="https://youtube.com/..."
               />
             </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>WhatsApp Number or Link (Premium Display)</Label>
               <Input

@@ -27,6 +27,7 @@ export function ContactSupportForm() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [emailDispatched, setEmailDispatched] = useState(true);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -47,12 +48,16 @@ export function ContactSupportForm() {
           website,
         }),
       });
-      const data = await res.json().catch(() => ({}));
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        emailDelivered?: boolean;
+      };
       if (!res.ok) {
         setError(data.error || "Unable to send your support request right now.");
         return;
       }
 
+      setEmailDispatched(Boolean(data.emailDelivered));
       setSubmitted(true);
       setSubject("");
       setMessage("");
@@ -72,9 +77,18 @@ export function ContactSupportForm() {
           Support Request Received
         </h3>
         <p className="mt-1.5 text-sm text-emerald-800">
-          Thank you, <strong>{name}</strong>. Our BizNexpedia support team will respond to{" "}
-          <strong>{email}</strong> during business hours (IST).
+          Thank you, <strong>{name}</strong>. Your inquiry has been logged for our
+          BizNexpedia support desk ({email}).
         </p>
+        {!emailDispatched && (
+          <p className="mt-2 text-xs text-amber-800">
+            Note: Outbound email notifications await Resend configuration; your message was saved directly to Admin Notifications. For urgent replies, write to{" "}
+            <a href="mailto:hello@biznexpedia.com" className="font-semibold underline">
+              hello@biznexpedia.com
+            </a>
+            .
+          </p>
+        )}
         <Button
           type="button"
           variant="outline"

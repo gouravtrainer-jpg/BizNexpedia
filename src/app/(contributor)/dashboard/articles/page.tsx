@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Pencil } from "lucide-react";
 import { requireAuthenticatedUser } from "@/lib/auth/rbac";
 import {
   getActiveArticleCategories,
@@ -10,10 +9,10 @@ import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitleme
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { ArticleEditorForm } from "@/components/admin/articles/article-editor-form";
+import { AuthorArticlesList } from "@/components/articles/author-articles-list";
 import { AuthorApplicationCard } from "@/components/articles/author-workspace-panels";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { EditorialStatusBadge, PublicationStatusBadge } from "@/components/shared/status-badges";
 import type { ArticleRecord, AuthorApplicationRecord } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -110,52 +109,11 @@ export default async function ContributorAuthorArticlesPage() {
         />
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            My Submitted &amp; Draft Articles ({list.length})
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2.5">
-          {list.length === 0 ? (
-            <p className="text-sm text-slate-500">You have not created any articles yet.</p>
-          ) : (
-            list.map((a) => (
-              <div
-                key={a.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 text-sm"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-navy-900">{a.title}</p>
-                  <p className="font-mono text-xs text-slate-500">/{a.slug}</p>
-                  {a.editorial_status === "changes_requested" && a.editor_notes && (
-                    <p className="mt-1 text-xs font-medium text-amber-800">
-                      Correction note: {a.editor_notes}
-                    </p>
-                  )}
-                  {a.editorial_status === "rejected" && a.rejected_reason && (
-                    <p className="mt-1 text-xs font-medium text-red-800">
-                      Rejection reason: {a.rejected_reason}
-                    </p>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <EditorialStatusBadge status={a.editorial_status} />
-                  <PublicationStatusBadge status={a.publication_status} />
-                  <Button asChild size="sm" variant="outline" className="h-7 px-2.5 text-xs">
-                    <Link href={`/dashboard/articles/${a.id}/edit`}>
-                      <Pencil className="h-3 w-3" />
-                      {a.editorial_status === "draft" || a.editorial_status === "changes_requested"
-                        ? "Edit"
-                        : "View"}
-                    </Link>
-                  </Button>
-                </div>
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
+      <AuthorArticlesList
+        initialArticles={list}
+        currentUserId={ctx.userId}
+        isAdmin={ctx.isAdmin}
+      />
 
       <ArticleEditorForm
         categories={categories}

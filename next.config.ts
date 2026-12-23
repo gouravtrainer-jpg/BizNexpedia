@@ -17,6 +17,7 @@ const cspHeader = [
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
+  serverExternalPackages: ["india-pincode"],
   images: {
     remotePatterns: [
       {
@@ -30,6 +31,16 @@ const nextConfig: NextConfig = {
     ],
   },
   poweredByHeader: false,
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.biznexpedia.com" }],
+        destination: "https://biznexpedia.com/:path*",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

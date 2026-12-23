@@ -1,13 +1,18 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import { registerSchema } from "@/lib/validation/schemas";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
+import { sanitizeAuthRedirectPath } from "@/lib/auth/oauth";
+import { registerFormSchema } from "@/lib/validation/schemas";
 import { PHONE_COUNTRY_CODES } from "@/lib/india/constants";
+import {
+  GoogleOAuthButton,
+  OrContinueWithDivider,
+} from "@/components/auth/google-oauth-button";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,45 +20,67 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import type { z } from "zod";
 
-type RegisterValues = z.infer<typeof registerSchema>;
+type RegisterFormValues = z.infer<typeof registerFormSchema>;
 
 function RegisterFormInner() {
   const searchParams = useSearchParams();
   const rawRedirect = searchParams.get("redirect") ?? "";
-  const safeRedirect =
-    rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") && !rawRedirect.startsWith("/\\")
-      ? rawRedirect
-      : "";
+  const safeRedirect = sanitizeAuthRedirectPath(rawRedirect, "");
   const loginHref = safeRedirect
     ? `/auth/login?redirect=${encodeURIComponent(safeRedirect)}`
     : "/auth/login";
 
   const [serverError, setServerError] = useState<string | null>(null);
   const [successEmail, setSuccessEmail] = useState<string | null>(null);
+  const [oauthPending, setOauthPending] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const {
     register,
     handleSubmit,
     watch,
     setValue,
-    formState: { errors, isSubmitting },
-  } = useForm<RegisterValues>({
-    resolver: zodResolver(registerSchema),
+    trigger,
+    formState: { errors, isSubmitting, isValid },
+  } = useForm<RegisterFormValues>({
+    resolver: zodResolver(registerFormSchema),
+    mode: "onChange",
+    reValidateMode: "onChange",
     defaultValues: {
+      fullName: "",
+      email: "",
       phoneCountryCode: "+91",
+      phoneNumber: "",
+      password: "",
+      confirmPassword: "",
       accountType: "individual",
     },
   });
-  const selectedAccountType = watch("accountType") ?? "individual";
 
-  async function onSubmit(values: RegisterValues) {
+  const selectedAccountType = watch("accountType") ?? "individual";
+  const passwordValue = watch("password") ?? "";
+  const confirmPasswordValue = watch("confirmPassword") ?? "";
+  const isBusy = isSubmitting || oauthPending;
+
+  useEffect(() => {
+    if (confirmPasswordValue.length > 0) {
+      void trigger("confirmPassword");
+    }
+  }, [passwordValue, confirmPasswordValue, trigger]);
+
+  async function onSubmit(values: RegisterFormValues) {
+    if (oauthPending) return;
     setServerError(null);
+    const { confirmPassword: _discardConfirmPassword, ...apiPayload } = values;
+    void _discardConfirmPassword;
+
     try {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...values,
+          ...apiPayload,
           redirectTo: safeRedirect || undefined,
         }),
       });
@@ -99,19 +126,23 @@ function RegisterFormInner() {
           ) : (
             <>
               {serverError && (
-                <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <div
+                  role="alert"
+                  className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{serverError}</span>
                 </div>
               )}
 
-              <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+              <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
                 <div className="space-y-1.5">
                   <Label>Account Type *</Label>
                   <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
-                      onClick={() => setValue("accountType", "individual")}
+                      disabled={isBusy}
+                      onClick={() => setValue("accountType", "individual", { shouldValidate: true })}
                       className={`rounded-lg border p-2.5 text-left transition ${
                         selectedAccountType === "individual"
                           ? "border-royal-600 bg-royal-50 text-navy-900"
@@ -123,7 +154,8 @@ function RegisterFormInner() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setValue("accountType", "business")}
+                      disabled={isBusy}
+                      onClick={() => setValue("accountType", "business", { shouldValidate: true })}
                       className={`rounded-lg border p-2.5 text-left transition ${
                         selectedAccountType === "business"
                           ? "border-royal-600 bg-royal-50 text-navy-900"
@@ -138,7 +170,12 @@ function RegisterFormInner() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="fullName">Full Name</Label>
-                  <Input id="fullName" placeholder="e.g., Ananya Deshmukh" {...register("fullName")} />
+                  <Input
+                    id="fullName"
+                    disabled={isBusy}
+                    placeholder="e.g., Ananya Deshmukh"
+                    {...register("fullName")}
+                  />
                   {errors.fullName && (
                     <p className="text-xs text-red-600">{errors.fullName.message}</p>
                   )}
@@ -146,7 +183,13 @@ function RegisterFormInner() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="email">Email Address</Label>
-                  <Input id="email" type="email" placeholder="ananya@company.in" {...register("email")} />
+                  <Input
+                    id="email"
+                    type="email"
+                    disabled={isBusy}
+                    placeholder="ananya@company.in"
+                    {...register("email")}
+                  />
                   {errors.email && (
                     <p className="text-xs text-red-600">{errors.email.message}</p>
                   )}
@@ -157,6 +200,7 @@ function RegisterFormInner() {
                     <Label htmlFor="phoneCountryCode">Code</Label>
                     <select
                       id="phoneCountryCode"
+                      disabled={isBusy}
                       className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-navy-900 focus:outline-none focus:ring-2 focus:ring-royal-600"
                       {...register("phoneCountryCode")}
                     >
@@ -169,7 +213,12 @@ function RegisterFormInner() {
                   </div>
                   <div className="col-span-2 space-y-1.5">
                     <Label htmlFor="phoneNumber">Phone (Optional)</Label>
-                    <Input id="phoneNumber" placeholder="9876543210" {...register("phoneNumber")} />
+                    <Input
+                      id="phoneNumber"
+                      disabled={isBusy}
+                      placeholder="9876543210"
+                      {...register("phoneNumber")}
+                    />
                     {errors.phoneNumber && (
                       <p className="text-xs text-red-600">{errors.phoneNumber.message}</p>
                     )}
@@ -178,18 +227,80 @@ function RegisterFormInner() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="password">Password</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    placeholder="Min 8 chars, 1 uppercase, 1 number"
-                    {...register("password")}
-                  />
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      disabled={isBusy}
+                      autoComplete="new-password"
+                      placeholder="Min 8 chars, 1 uppercase, 1 number"
+                      className="pr-10"
+                      {...register("password")}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-pressed={showPassword}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-600"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
                   {errors.password && (
-                    <p className="text-xs text-red-600">{errors.password.message}</p>
+                    <p role="alert" className="text-xs text-red-600">
+                      {errors.password.message}
+                    </p>
                   )}
                 </div>
 
-                <Button type="submit" variant="royal" className="w-full" disabled={isSubmitting}>
+                <div className="space-y-1.5">
+                  <Label htmlFor="confirmPassword">Confirm Password</Label>
+                  <div className="relative">
+                    <Input
+                      id="confirmPassword"
+                      type={showConfirmPassword ? "text" : "password"}
+                      disabled={isBusy}
+                      autoComplete="new-password"
+                      placeholder="Re-enter your password"
+                      className="pr-10"
+                      {...register("confirmPassword")}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      aria-label={
+                        showConfirmPassword
+                          ? "Hide confirm password"
+                          : "Show confirm password"
+                      }
+                      aria-pressed={showConfirmPassword}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-600"
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  {errors.confirmPassword && (
+                    <p role="alert" className="text-xs text-red-600">
+                      {errors.confirmPassword.message}
+                    </p>
+                  )}
+                </div>
+
+                <Button
+                  type="submit"
+                  variant="royal"
+                  className="w-full"
+                  disabled={isBusy || !isValid}
+                >
                   {isSubmitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -200,6 +311,15 @@ function RegisterFormInner() {
                   )}
                 </Button>
               </form>
+
+              <OrContinueWithDivider />
+
+              <GoogleOAuthButton
+                redirectTo={safeRedirect || undefined}
+                disabled={isSubmitting}
+                onPendingChange={setOauthPending}
+                onError={setServerError}
+              />
 
               <div className="mt-6 border-t border-slate-100 pt-4 text-center text-sm text-slate-600">
                 Already have an account?{" "}

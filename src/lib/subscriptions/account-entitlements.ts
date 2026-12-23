@@ -95,6 +95,25 @@ export function isSubscriptionActiveAt(
   return Number.isFinite(endsMs) && endsMs > now.getTime();
 }
 
+/**
+ * Single source of truth for whether a profile badge should display Premium.
+ * Never trusts stale `profiles.subscription_status` flags directly — always verifies
+ * active, unexpired subscription records.
+ */
+export function isProfileEntitledToPremiumBadge(params: {
+  accountIsPremiumActive: boolean;
+  profileSubscriptions?: Array<{ status?: string | null; ends_at?: string | null }>;
+  now?: Date;
+}): boolean {
+  if (params.accountIsPremiumActive) {
+    return true;
+  }
+  const now = params.now ?? new Date();
+  return (params.profileSubscriptions ?? []).some((sub) =>
+    isSubscriptionActiveAt(sub, now)
+  );
+}
+
 export async function getAccountSubscriptionConfig(
   client?: SupabaseClient
 ): Promise<AccountSubscriptionConfig> {
@@ -205,13 +224,16 @@ export function computeEntitlementFromState(params: {
 
   const activeSub = activeArtSub ?? activeLegacySub;
   const isPremiumActive = Boolean(activeSub);
-  const hasAnyHistorical = artSubs.length > 0 || legacySubs.length > 0;
+  const latestHistorical = artSubs[0] ?? legacySubs[0] ?? null;
+  const hasAnyHistorical = Boolean(latestHistorical);
   const isExpired = !isPremiumActive && hasAnyHistorical;
 
   const subscriptionStatus: UserAccountEntitlement["subscriptionStatus"] = isPremiumActive
     ? activeSub?.status === "expiring"
       ? "expiring"
       : "active"
+    : latestHistorical?.status === "cancelled"
+    ? "cancelled"
     : isExpired
     ? "expired"
     : "free";

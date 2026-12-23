@@ -56,6 +56,7 @@ export function PublicProfileView({
   accountType,
   isPremiumActive = false,
 }: PublicProfileViewProps) {
+  const safeCoverUrl = sanitizeExternalUrl(profile.cover_url);
   const safeWebsite = canDisplayPremiumContact ? sanitizeExternalUrl(profile.website_url) : null;
   const whatsappHref = canDisplayPremiumContact
     ? buildWhatsappHref(profile.social_links?.whatsapp)
@@ -102,17 +103,25 @@ export function PublicProfileView({
   return (
     <div className="bg-slate-50 pb-16">
       {isPreview && (
-        <div className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-center text-xs font-medium text-amber-900">
-          Preview Mode — This is how the profile appears once published by BizNexpedia editors.
+        <div
+          className={
+            profile.publication_status === "published"
+              ? "border-b border-emerald-200 bg-emerald-50 px-4 py-2.5 text-center text-xs font-medium text-emerald-900"
+              : "border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-center text-xs font-medium text-amber-900"
+          }
+        >
+          {profile.publication_status === "published"
+            ? "Contributor Preview — Showing your live published profile (analytics tracking paused in preview mode)."
+            : `Preview Mode (${profile.editorial_status.replace(/_/g, " ")}) — This profile is private until approved and published by BizNexpedia editors.`}
         </div>
       )}
 
       {/* Cover Banner */}
       <div className="relative h-48 w-full bg-gradient-to-r from-navy-900 via-navy-800 to-royal-900 sm:h-64">
-        {profile.cover_url && (
+        {safeCoverUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={profile.cover_url}
+            src={safeCoverUrl}
             alt={`${profile.display_name} cover banner`}
             className="h-full w-full object-cover opacity-85"
           />
@@ -218,11 +227,11 @@ export function PublicProfileView({
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 text-sm leading-relaxed text-slate-700">
-                <p className="whitespace-pre-line font-medium text-navy-900">
+                <p className="whitespace-pre-line text-justify font-medium leading-relaxed text-navy-900">
                   {profile.overview || "No overview provided yet."}
                 </p>
                 {profile.description && (
-                  <p className="whitespace-pre-line border-t border-slate-100 pt-4 text-slate-600">
+                  <p className="whitespace-pre-line border-t border-slate-100 pt-4 text-justify leading-relaxed text-slate-600">
                     {profile.description}
                   </p>
                 )}
@@ -281,7 +290,7 @@ export function PublicProfileView({
                     <CardTitle className="font-serif text-xl">{sec.title}</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                    <p className="whitespace-pre-line text-justify text-sm leading-relaxed text-slate-700">
                       {sec.content}
                     </p>
                   </CardContent>
@@ -345,6 +354,14 @@ export function PublicProfileView({
                       "Standard Editorial"
                     )}
                   </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Plan Tier</span>
+                  {isPremiumActive ? (
+                    <Badge variant="gold">Premium</Badge>
+                  ) : (
+                    <Badge variant="neutral">Free / Standard</Badge>
+                  )}
                 </div>
               </CardContent>
             </Card>

@@ -10,6 +10,7 @@ import {
   unwrapSingleRelation,
   type AdminArticleRow,
 } from "@/lib/articles/admin-articles";
+import { calculateReadingTime } from "@/lib/articles/sanitize";
 import { ArticleReaderView } from "@/components/articles/article-reader-view";
 import { Button } from "@/components/ui/button";
 import type {
@@ -70,7 +71,12 @@ export default async function AdminArticlePreviewPage({
     content_html: typedArticle.content_html ?? "",
     cover_image_url: typedArticle.cover_image_url ?? "",
     category_id: typedArticle.category_id,
-    estimated_reading_minutes: typedArticle.estimated_reading_minutes ?? 1,
+    estimated_reading_minutes: calculateReadingTime({
+      title: typedArticle.title,
+      subtitle: typedArticle.subtitle,
+      summary: typedArticle.summary,
+      contentHtml: typedArticle.content_html,
+    }),
     is_featured: Boolean(typedArticle.is_featured),
     is_editors_pick: Boolean(typedArticle.is_editors_pick),
     featured_rank: typedArticle.featured_rank,

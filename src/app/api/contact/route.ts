@@ -61,7 +61,7 @@ export async function POST(request: Request) {
 
   const resendKey = process.env.RESEND_API_KEY;
   const emailFrom = process.env.EMAIL_FROM;
-  const supportTo = process.env.SUPPORT_EMAIL || emailFrom;
+  const supportTo = process.env.SUPPORT_EMAIL || "hello@biznexpedia.com";
   const hasServiceRole = Boolean(isSupabaseConfigured() && process.env.SUPABASE_SERVICE_ROLE_KEY);
 
   let emailDelivered = false;
@@ -152,7 +152,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          `Support desk relay is currently unavailable. Please email ${supportTo || "support@biznexpedia.com"} directly while server email credentials are configured.`,
+          `Support desk relay is currently unavailable. Please email ${supportTo || "hello@biznexpedia.com"} directly while server email credentials are configured.`,
       },
       { status: 503 }
     );

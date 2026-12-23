@@ -17,6 +17,7 @@ import {
   unwrapSingleRelation,
   type AdminArticleRow,
 } from "@/lib/articles/admin-articles";
+import { calculateReadingTime } from "@/lib/articles/sanitize";
 import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitlements";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -99,6 +100,13 @@ export default async function AdminArticleReviewPage({
     .filter((t): t is ArticleTag => Boolean(t));
   const mediaList = (mediaRows as ArticleMediaRecord[]) ?? [];
 
+  const computedReadingMinutes = calculateReadingTime({
+    title: typedArticle.title,
+    subtitle: typedArticle.subtitle,
+    summary: typedArticle.summary,
+    contentHtml: typedArticle.content_html,
+  });
+
   const previewModel: PublicArticleDetail = {
     id: typedArticle.id,
     slug: typedArticle.slug,
@@ -108,7 +116,7 @@ export default async function AdminArticleReviewPage({
     content_html: typedArticle.content_html ?? "",
     cover_image_url: typedArticle.cover_image_url ?? "",
     category_id: typedArticle.category_id,
-    estimated_reading_minutes: typedArticle.estimated_reading_minutes ?? 1,
+    estimated_reading_minutes: computedReadingMinutes,
     is_featured: Boolean(typedArticle.is_featured),
     is_editors_pick: Boolean(typedArticle.is_editors_pick),
     featured_rank: typedArticle.featured_rank,
@@ -398,7 +406,7 @@ export default async function AdminArticleReviewPage({
                 </p>
               </div>
               <div className="border-t border-slate-100 pt-2 text-[11px] text-slate-500">
-                <p>Reading time: {typedArticle.estimated_reading_minutes} min</p>
+                <p>Reading time: {computedReadingMinutes} min</p>
                 <p>Created: {formatIstDateTime(typedArticle.created_at, true)}</p>
                 <p>Updated: {formatIstDateTime(typedArticle.updated_at, true)}</p>
                 {typedArticle.published_at && (

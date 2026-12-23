@@ -106,7 +106,7 @@ export default async function ContributorBillingPage({
   const articleSubscriptions = (articleSubsData as ArticleSubscriptionRecord[]) ?? [];
   const razorpayReady = isRazorpayConfigured();
   const paymentMode = getConfiguredPaymentMode();
-  const supportEmail = process.env.SUPPORT_EMAIL || process.env.EMAIL_FROM || "support@biznexpedia.com";
+  const supportEmail = process.env.SUPPORT_EMAIL || process.env.EMAIL_FROM || "hello@biznexpedia.com";
 
   return (
     <div className="space-y-8">

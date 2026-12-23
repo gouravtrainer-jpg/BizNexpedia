@@ -6,7 +6,7 @@ import { ADMIN_ARTICLES_SELECT } from "@/lib/articles/admin-articles";
 import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitlements";
 import { articleUpsertSchema } from "@/lib/validation/article-schemas";
 import {
-  estimateReadingMinutes,
+  calculateReadingTime,
   sanitizeArticleHtml,
   stripHtmlToPlainText,
 } from "@/lib/articles/sanitize";
@@ -169,11 +169,16 @@ export async function PATCH(
 
   const input = parsed.data;
   const cleanHtml = sanitizeArticleHtml(input.contentHtml);
-  const readingMinutes = estimateReadingMinutes(cleanHtml);
   const summaryText =
     input.summary.trim() ||
     stripHtmlToPlainText(cleanHtml).slice(0, 220) ||
     input.subtitle.trim();
+  const readingMinutes = calculateReadingTime({
+    title: input.title,
+    subtitle: input.subtitle,
+    summary: summaryText,
+    contentHtml: cleanHtml,
+  });
 
   const updateFields: Record<string, unknown> = {
     title: input.title,

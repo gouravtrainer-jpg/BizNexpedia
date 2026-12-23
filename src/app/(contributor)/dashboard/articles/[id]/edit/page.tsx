@@ -111,6 +111,8 @@ export default async function ContributorEditArticlePage({
         initialMedia={(mediaRows as ArticleMediaRecord[]) ?? []}
         isEditorialStaff={ctx.isEditorialStaff}
         isAdmin={ctx.isAdmin}
+        canDeleteArticle={article.author_id === ctx.userId || ctx.isAdmin}
+        deleteRedirectHref="/dashboard/articles"
         canSubmitArticle={accountEntitlement.canSubmitArticle}
         submitDenialReason={
           accountEntitlement.canSubmitArticle

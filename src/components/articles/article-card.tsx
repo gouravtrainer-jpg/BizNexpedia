@@ -3,9 +3,18 @@ import { BookOpen, Clock, Eye, MessageSquare, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { MemberAvatar } from "@/components/shared/member-avatar";
+import { calculateReadingTime } from "@/lib/articles/sanitize";
 import type { PublicArticleSummary } from "@/types/database";
 
 export function ArticleCard({ article }: { article: PublicArticleSummary }) {
+  const readingMinutes =
+    article.estimated_reading_minutes > 0
+      ? article.estimated_reading_minutes
+      : calculateReadingTime({
+          title: article.title,
+          subtitle: article.subtitle,
+          summary: article.summary,
+        });
   const pubDate = article.published_at
     ? new Date(article.published_at).toLocaleDateString("en-IN", {
         day: "numeric",
@@ -80,7 +89,7 @@ export function ArticleCard({ article }: { article: PublicArticleSummary }) {
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1">
                 <Clock className="h-3.5 w-3.5 text-royal-600" />
-                {article.estimated_reading_minutes} min
+                {readingMinutes} min
               </span>
               <span className="inline-flex items-center gap-1">
                 <Eye className="h-3.5 w-3.5 text-slate-400" />

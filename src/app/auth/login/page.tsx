@@ -6,7 +6,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Lock, Mail, AlertCircle } from "lucide-react";
+import {
+  getAuthErrorDisplayMessage,
+  sanitizeAuthRedirectPath,
+} from "@/lib/auth/oauth";
 import { loginSchema } from "@/lib/validation/schemas";
+import {
+  GoogleOAuthButton,
+  OrContinueWithDivider,
+} from "@/components/auth/google-oauth-button";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,13 +27,13 @@ type LoginValues = z.infer<typeof loginSchema>;
 function LoginFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTarget = searchParams.get("redirect") || "/dashboard";
+  const rawRedirect = searchParams.get("redirect");
+  const safeExplicitRedirect = sanitizeAuthRedirectPath(rawRedirect, "");
   const urlError = searchParams.get("error");
   const [serverError, setServerError] = useState<string | null>(
-    urlError === "auth_callback_failed"
-      ? "Verification or sign-in link expired. Please try again."
-      : null
+    getAuthErrorDisplayMessage(urlError)
   );
+  const [oauthPending, setOauthPending] = useState(false);
 
   const {
     register,
@@ -35,7 +43,10 @@ function LoginFormInner() {
     resolver: zodResolver(loginSchema),
   });
 
+  const isBusy = isSubmitting || oauthPending;
+
   async function onSubmit(values: LoginValues) {
+    if (oauthPending) return;
     setServerError(null);
     try {
       const res = await fetch("/api/auth/login", {
@@ -43,18 +54,20 @@ function LoginFormInner() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(values),
       });
-      const data = await res.json().catch(() => ({}));
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        redirectTo?: string;
+      };
       if (!res.ok) {
         setServerError(data.error || "Unable to sign in. Please verify your credentials.");
         return;
       }
-      const safePath =
-        redirectTarget.startsWith("/") &&
-        !redirectTarget.startsWith("//") &&
-        !redirectTarget.startsWith("/\\")
-          ? redirectTarget
-          : "/dashboard";
-      router.push(safePath);
+      const fallbackRoleDest = sanitizeAuthRedirectPath(data.redirectTo, "/dashboard");
+      const destination =
+        safeExplicitRedirect && safeExplicitRedirect !== "/dashboard"
+          ? safeExplicitRedirect
+          : fallbackRoleDest;
+      router.push(destination);
       router.refresh();
     } catch {
       setServerError("Unable to connect to authentication service.");
@@ -76,7 +89,10 @@ function LoginFormInner() {
       </CardHeader>
       <CardContent>
         {serverError && (
-          <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{serverError}</span>
           </div>
@@ -92,6 +108,7 @@ function LoginFormInner() {
                 type="email"
                 placeholder="you@organisation.in"
                 className="pl-9"
+                disabled={isBusy}
                 {...register("email")}
               />
             </div>
@@ -117,6 +134,7 @@ function LoginFormInner() {
                 type="password"
                 placeholder="••••••••"
                 className="pl-9"
+                disabled={isBusy}
                 {...register("password")}
               />
             </div>
@@ -125,7 +143,7 @@ function LoginFormInner() {
             )}
           </div>
 
-          <Button type="submit" variant="royal" className="w-full" disabled={isSubmitting}>
+          <Button type="submit" variant="royal" className="w-full" disabled={isBusy}>
             {isSubmitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -137,9 +155,25 @@ function LoginFormInner() {
           </Button>
         </form>
 
+        <OrContinueWithDivider />
+
+        <GoogleOAuthButton
+          redirectTo={safeExplicitRedirect || undefined}
+          disabled={isSubmitting}
+          onPendingChange={setOauthPending}
+          onError={setServerError}
+        />
+
         <div className="mt-6 border-t border-slate-100 pt-4 text-center text-sm text-slate-600">
           New to BizNexpedia?{" "}
-          <Link href="/auth/register" className="font-semibold text-royal-600 hover:underline">
+          <Link
+            href={
+              safeExplicitRedirect
+                ? `/auth/register?redirect=${encodeURIComponent(safeExplicitRedirect)}`
+                : "/auth/register"
+            }
+            className="font-semibold text-royal-600 hover:underline"
+          >
             Create contributor account
           </Link>
         </div>

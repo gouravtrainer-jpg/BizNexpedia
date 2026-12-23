@@ -12,7 +12,7 @@ import {
 import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitlements";
 import { articleUpsertSchema } from "@/lib/validation/article-schemas";
 import {
-  estimateReadingMinutes,
+  calculateReadingTime,
   sanitizeArticleHtml,
   stripHtmlToPlainText,
 } from "@/lib/articles/sanitize";
@@ -154,11 +154,16 @@ export async function POST(request: Request) {
 
   const input = parsed.data;
   const cleanHtml = sanitizeArticleHtml(input.contentHtml);
-  const readingMinutes = estimateReadingMinutes(cleanHtml);
   const summaryText =
     input.summary.trim() ||
     stripHtmlToPlainText(cleanHtml).slice(0, 220) ||
     input.subtitle.trim();
+  const readingMinutes = calculateReadingTime({
+    title: input.title,
+    subtitle: input.subtitle,
+    summary: summaryText,
+    contentHtml: cleanHtml,
+  });
 
   const rawSlug = input.slug?.trim()
     ? slugifyArticleTitle(input.slug)

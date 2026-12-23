@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserContext } from "@/lib/auth/rbac";
+import { logAuditEvent } from "@/lib/security/audit";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { profileUpsertSchema } from "@/lib/validation/schemas";
 import {
@@ -305,4 +306,178 @@ export async function PATCH(
   }
 
   return NextResponse.json({ profile: updated });
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ error: "Database not configured" }, { status: 503 });
+  }
+
+  const { id } = await params;
+  if (!UUID_RE.test(id)) {
+    return NextResponse.json({ error: "Invalid profile ID" }, { status: 400 });
+  }
+
+  const ctx = await getCurrentUserContext();
+  if (!ctx) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const ip = getClientIp(request);
+  const rl = await checkRateLimit(`profiles:delete:${ctx.userId}:${ip}`, 15, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
+
+  const db = await getProfilesDbClient();
+  const { data: existing } = await db
+    .from("profiles")
+    .select("id, biznex_id, display_name, owner_user_id, editorial_status, publication_status, deleted_at")
+    .eq("id", id)
+    .is("deleted_at", null)
+    .maybeSingle();
+
+  if (!existing) {
+    return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+  }
+
+  const isOwner = existing.owner_user_id === ctx.userId;
+  if (!isOwner && !ctx.isAdmin) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  // Respect administrative suspension locks: contributors cannot bypass moderation holds.
+  if (!ctx.isAdmin && existing.publication_status === "suspended") {
+    return NextResponse.json(
+      {
+        error:
+          "Suspended profiles cannot be deleted by contributors. Please contact administration.",
+      },
+      { status: 409 }
+    );
+  }
+
+  const nowIso = new Date().toISOString();
+
+  // Soft-archive the profile so payments, invoices, subscriptions, revisions, and audit logs remain intact,
+  // while immediately removing dashboard & public visibility.
+  let deleteQuery = db
+    .from("profiles")
+    .update({
+      deleted_at: nowIso,
+      publication_status: "archived",
+      is_featured: false,
+      featured_rank: null,
+      logo_url: "",
+      cover_url: "",
+    })
+    .eq("id", id)
+    .is("deleted_at", null);
+
+  if (!ctx.isAdmin) {
+    deleteQuery = deleteQuery.eq("owner_user_id", ctx.userId);
+  }
+
+  const { data: deletedProfile, error: deleteErr } = await deleteQuery
+    .select("id, biznex_id, display_name, publication_status, deleted_at")
+    .maybeSingle();
+
+  if (deleteErr || !deletedProfile) {
+    return NextResponse.json(
+      { error: "Unable to delete profile right now." },
+      { status: 500 }
+    );
+  }
+
+  // Clean up non-compliance profile-media files belonging strictly to this profile (preserving verification docs & invoices)
+  try {
+    const { data: mediaRows } = await db
+      .from("profile_media")
+      .select("id, storage_bucket, storage_path")
+      .eq("profile_id", id);
+
+    const mediaList = (mediaRows ?? []) as Array<{
+      id: string;
+      storage_bucket?: string;
+      storage_path?: string;
+    }>;
+
+    const pathsByBucket = new Map<string, string[]>();
+    for (const row of mediaList) {
+      if (
+        row.storage_bucket === "profile-media" &&
+        row.storage_path &&
+        row.storage_path.startsWith(`${existing.owner_user_id}/${id}/`)
+      ) {
+        const list = pathsByBucket.get(row.storage_bucket) ?? [];
+        list.push(row.storage_path);
+        pathsByBucket.set(row.storage_bucket, list);
+      }
+    }
+
+    for (const [bucket, paths] of pathsByBucket.entries()) {
+      if (paths.length > 0 && typeof db.storage?.from === "function") {
+        await db.storage.from(bucket).remove(paths).catch(() => null);
+      }
+    }
+
+    await db.from("profile_media").delete().eq("profile_id", id);
+  } catch {
+    // Non-fatal: profile is already safely archived and excluded from public/dashboard queries
+  }
+
+  // Close any open edit requests cleanly without altering financial or audit tables
+  try {
+    await db
+      .from("profile_edit_requests")
+      .update({
+        status: "rejected",
+        rejection_reason: "Profile deleted by account owner",
+      })
+      .eq("profile_id", id)
+      .in("status", ["pending", "approved", "submitted", "under_review", "changes_requested"]);
+  } catch {
+    // Non-fatal
+  }
+
+  try {
+    await db.from("submission_events").insert({
+      profile_id: id,
+      actor_id: ctx.userId,
+      actor_role: ctx.isAdmin ? "admin" : "contributor",
+      event_type: "archived",
+      from_status: existing.publication_status,
+      to_status: "archived",
+      note: "Profile deleted by owner",
+    });
+  } catch {
+    // Non-fatal
+  }
+
+  await logAuditEvent({
+    actorId: ctx.userId,
+    actorRole: ctx.isAdmin ? (authRoleFromContext(ctx.roles) ?? "admin") : "contributor",
+    action: ctx.isAdmin ? "admin.profile.deleted" : "contributor.profile.deleted",
+    entityType: "profile",
+    entityId: id,
+    details: {
+      biznexId: existing.biznex_id,
+      displayName: existing.display_name,
+      previousEditorialStatus: existing.editorial_status,
+      previousPublicationStatus: existing.publication_status,
+    },
+    ipAddress: ip,
+  });
+
+  return NextResponse.json({
+    ok: true,
+    deletedId: deletedProfile.id,
+  });
+}
+
+function authRoleFromContext(roles: string[]): string | undefined {
+  return roles[0];
 }

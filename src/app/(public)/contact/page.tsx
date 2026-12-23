@@ -35,7 +35,12 @@ export default function ContactPage() {
               <h2 className="font-serif text-base font-bold text-navy-900">Direct Support</h2>
               <p className="text-xs leading-relaxed text-slate-600">
                 Editorial &amp; contributor queries:{" "}
-                <strong>{process.env.SUPPORT_EMAIL || "support@biznexpedia.com"}</strong>
+                <a
+                  href={`mailto:${process.env.SUPPORT_EMAIL || "hello@biznexpedia.com"}`}
+                  className="font-semibold text-royal-600 hover:underline"
+                >
+                  {process.env.SUPPORT_EMAIL || "hello@biznexpedia.com"}
+                </a>
               </p>
             </CardContent>
           </Card>

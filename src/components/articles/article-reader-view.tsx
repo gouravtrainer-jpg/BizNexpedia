@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MemberAvatar } from "@/components/shared/member-avatar";
 import {
   buildArticleTocAndHtml,
+  calculateReadingTime,
   sanitizeArticleHtml,
   sanitizeSafeHttpUrl,
 } from "@/lib/articles/sanitize";
@@ -24,6 +25,12 @@ export function ArticleReaderView({
 }) {
   const safeHtml = sanitizeArticleHtml(article.content_html);
   const { html: htmlWithIds, toc } = buildArticleTocAndHtml(safeHtml);
+  const readingMinutes = calculateReadingTime({
+    title: article.title,
+    subtitle: article.subtitle,
+    summary: article.summary,
+    contentHtml: safeHtml || article.content_html,
+  });
   const pubDate = article.published_at
     ? new Date(article.published_at).toLocaleDateString("en-IN", {
         day: "numeric",
@@ -58,7 +65,7 @@ export function ArticleReaderView({
             {article.is_featured && <Badge variant="gold">Featured Insight</Badge>}
             <span className="inline-flex items-center gap-1 text-xs text-slate-300">
               <Clock className="h-3.5 w-3.5 text-gold-400" />
-              {article.estimated_reading_minutes} min read
+              {readingMinutes} min read
             </span>
           </div>
 

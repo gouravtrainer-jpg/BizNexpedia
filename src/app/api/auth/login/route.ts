@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import { ensureUserProfile } from "@/lib/auth/ensure-user-profile";
+import { resolvePostAuthRedirectPath } from "@/lib/auth/oauth";
 import { createClient } from "@/lib/supabase/server";
 import { loginSchema } from "@/lib/validation/schemas";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { isSupabaseConfigured } from "@/lib/utils";
+import type { AppRole } from "@/types/database";
 
 export async function POST(request: Request) {
   if (!isSupabaseConfigured()) {
@@ -51,7 +54,7 @@ export async function POST(request: Request) {
 
   try {
     const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password: parsed.data.password,
     });
@@ -63,7 +66,18 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json({ ok: true });
+    let redirectTo = "/dashboard";
+    if (data?.user && typeof supabase.from === "function") {
+      await ensureUserProfile(supabase, data.user).catch(() => null);
+      const { data: roleRows } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", data.user.id);
+      const roles = ((roleRows ?? []).map((r) => (r as { role: AppRole }).role)) as AppRole[];
+      redirectTo = resolvePostAuthRedirectPath({ roles });
+    }
+
+    return NextResponse.json({ ok: true, redirectTo });
   } catch (err) {
     console.error("[POST /api/auth/login] Sign-in error:", err);
     return NextResponse.json(

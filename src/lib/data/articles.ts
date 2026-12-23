@@ -1,3 +1,4 @@
+import { calculateReadingTime } from "@/lib/articles/sanitize";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/utils";
@@ -115,6 +116,65 @@ function mapSummary(row: PublicArticleRpcRow): PublicArticleSummary {
   };
 }
 
+/**
+ * Hydrates reading times dynamically from actual stored article content
+ * (title, subtitle, summary, content_html) so listing cards and detail pages
+ * always reflect true article length without needing a schema migration.
+ */
+async function hydrateReadingTimesForSummaries(
+  groups: PublicArticleSummary[][]
+): Promise<void> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return;
+
+  const ids = Array.from(
+    new Set(groups.flat().map((item) => item.id).filter(Boolean))
+  );
+  if (ids.length === 0) return;
+
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from("articles")
+      .select("id, title, subtitle, summary, content_html")
+      .in("id", ids)
+      .eq("editorial_status", "approved")
+      .eq("publication_status", "published")
+      .is("deleted_at", null);
+
+    if (error || !Array.isArray(data)) return;
+
+    const minutesById = new Map<string, number>();
+    for (const row of data as Array<{
+      id: string;
+      title?: string | null;
+      subtitle?: string | null;
+      summary?: string | null;
+      content_html?: string | null;
+    }>) {
+      minutesById.set(
+        row.id,
+        calculateReadingTime({
+          title: row.title,
+          subtitle: row.subtitle,
+          summary: row.summary,
+          contentHtml: row.content_html,
+        })
+      );
+    }
+
+    for (const list of groups) {
+      for (const item of list) {
+        const computed = minutesById.get(item.id);
+        if (computed !== undefined) {
+          item.estimated_reading_minutes = computed;
+        }
+      }
+    }
+  } catch {
+    // Graceful fallback to RPC column value if admin read is unavailable
+  }
+}
+
 export async function getActiveArticleCategories(): Promise<ArticleCategory[]> {
   if (!isSupabaseConfigured()) return DEFAULT_ARTICLE_CATEGORIES;
   try {
@@ -215,14 +275,26 @@ export async function getArticlesHomepageData(): Promise<{
     ]);
 
     const latestMapped = ((latestRes.data ?? []) as PublicArticleRpcRow[]).map(mapSummary);
+    const featured = ((featuredRes.data ?? []) as PublicArticleRpcRow[]).map(mapSummary);
     const editorsPicks = latestMapped.filter((a) => a.is_editors_pick).slice(0, 4);
+    const latest = latestMapped.slice(0, 6);
+    const popular = ((popularRes.data ?? []) as PublicArticleRpcRow[]).map(mapSummary);
+    const recommended = ((topRatedRes.data ?? []) as PublicArticleRpcRow[]).map(mapSummary);
+
+    await hydrateReadingTimesForSummaries([
+      featured,
+      editorsPicks,
+      latest,
+      popular,
+      recommended,
+    ]);
 
     return {
-      featured: ((featuredRes.data ?? []) as PublicArticleRpcRow[]).map(mapSummary),
+      featured,
       editorsPicks,
-      latest: latestMapped.slice(0, 6),
-      popular: ((popularRes.data ?? []) as PublicArticleRpcRow[]).map(mapSummary),
-      recommended: ((topRatedRes.data ?? []) as PublicArticleRpcRow[]).map(mapSummary),
+      latest,
+      popular,
+      recommended,
       popularAuthors: (authorsRes.data ?? []) as Array<{
         id: string;
         slug: string;
@@ -304,7 +376,9 @@ export async function getPublishedArticlesByAuthorSlug(
     }
     const rows = data as PublicArticleRpcRow[];
     const total = rows.length > 0 ? Number(rows[0].total_count ?? rows.length) : 0;
-    return { items: rows.map(mapSummary), total, page: safePage, pageSize: safeSize };
+    const items = rows.map(mapSummary);
+    await hydrateReadingTimesForSummaries([items]);
+    return { items, total, page: safePage, pageSize: safeSize };
   } catch {
     return { items: [], total: 0, page: safePage, pageSize: safeSize };
   }
@@ -348,9 +422,11 @@ export async function searchPublishedArticles(filters: {
 
     const rows = data as PublicArticleRpcRow[];
     const total = rows.length > 0 ? Number(rows[0].total_count ?? rows.length) : 0;
+    const items = rows.map(mapSummary);
+    await hydrateReadingTimesForSummaries([items]);
 
     return {
-      items: rows.map(mapSummary),
+      items,
       total,
       page,
       pageSize,
@@ -382,9 +458,19 @@ export async function getPublishedArticleBySlug(
 
     if (error || !row) return null;
 
+    const mappedSummary = mapSummary(row);
+    const contentHtml = row.content_html ?? "";
+    const dynamicReadingMinutes = calculateReadingTime({
+      title: row.title,
+      subtitle: row.subtitle,
+      summary: row.summary,
+      contentHtml,
+    });
+
     return {
-      ...mapSummary(row),
-      content_html: row.content_html ?? "",
+      ...mappedSummary,
+      estimated_reading_minutes: dynamicReadingMinutes,
+      content_html: contentHtml,
       references_json: Array.isArray(row.references_json) ? row.references_json : [],
       og_image_url:
         ((row.category_json as { og_image_url?: string } | null)?.og_image_url) ?? "",

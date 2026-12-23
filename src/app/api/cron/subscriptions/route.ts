@@ -307,7 +307,7 @@ export async function POST(request: Request) {
   });
 }
 
-// Allow Vercel Cron GET invocation with the same CRON_SECRET bearer check
+// Allow scheduled GET or POST invocations from Hostinger Cron or external schedulers with the same CRON_SECRET bearer check
 export async function GET(request: Request) {
   return POST(request);
 }

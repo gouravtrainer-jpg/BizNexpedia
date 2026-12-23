@@ -126,8 +126,53 @@ export function sanitizeArticleHtml(rawHtml: string): string {
   );
 }
 
+export const DEFAULT_READING_WPM = 200;
+
+function decodeHtmlEntities(input: string): string {
+  return input
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_m, dec: string) => {
+      const code = Number(dec);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : " ";
+    });
+}
+
+function collectStructuredJsonText(node: unknown, chunks: string[]): void {
+  if (node == null) return;
+  if (typeof node === "string") {
+    const trimmed = node.trim();
+    if (trimmed) chunks.push(trimmed);
+    return;
+  }
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      collectStructuredJsonText(item, chunks);
+    }
+    return;
+  }
+  if (typeof node === "object") {
+    const record = node as Record<string, unknown>;
+    if (typeof record.text === "string") chunks.push(record.text);
+    if (typeof record.title === "string") chunks.push(record.title);
+    if (typeof record.caption === "string") chunks.push(record.caption);
+    if (record.data && typeof record.data === "object") {
+      collectStructuredJsonText(record.data, chunks);
+    }
+    if (record.content) collectStructuredJsonText(record.content, chunks);
+    if (record.blocks) collectStructuredJsonText(record.blocks, chunks);
+    if (record.items) collectStructuredJsonText(record.items, chunks);
+  }
+}
+
 /**
- * Strips all HTML tags for plain-text comments, reviews, and word counting.
+ * Strips HTML tags to plain text for plain-text comments, reviews, and summaries.
  */
 export function stripHtmlToPlainText(input: string): string {
   return input
@@ -137,11 +182,92 @@ export function stripHtmlToPlainText(input: string): string {
     .trim();
 }
 
+/**
+ * Extracts complete readable text for reading-time calculation:
+ * removes non-readable blocks (<script>, <style>, <noscript>, <svg>, comments),
+ * strips HTML tags, decodes HTML entities, and extracts readable text from JSON blocks.
+ */
+export function extractReadableTextForReadingTime(input: unknown): string {
+  if (input == null) return "";
+
+  let raw = "";
+  if (typeof input === "string") {
+    const trimmed = input.trim();
+    if (
+      (trimmed.startsWith("{") || trimmed.startsWith("[")) &&
+      (trimmed.includes('"blocks"') || trimmed.includes('"content"') || trimmed.includes('"text"'))
+    ) {
+      try {
+        const parsed = JSON.parse(trimmed) as unknown;
+        const jsonChunks: string[] = [];
+        collectStructuredJsonText(parsed, jsonChunks);
+        raw = jsonChunks.join(" ");
+      } catch {
+        raw = input;
+      }
+    } else {
+      raw = input;
+    }
+  } else {
+    const jsonChunks: string[] = [];
+    collectStructuredJsonText(input, jsonChunks);
+    raw = jsonChunks.join(" ");
+  }
+
+  const withoutNonReadable = raw
+    .replace(/\u0000/g, "")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(DANGEROUS_BLOCK_RE, " ")
+    .replace(DANGEROUS_SELF_RE, " ")
+    .replace(/<\s*noscript[^>]*>[\s\S]*?<\s*\/\s*noscript\s*>/gi, " ")
+    .replace(/<[^>]*>/g, " ");
+
+  return decodeHtmlEntities(withoutNonReadable)
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export interface ReadingTimeInput {
+  title?: string | null;
+  subtitle?: string | null;
+  summary?: string | null;
+  contentHtml?: string | null;
+  contentJson?: unknown;
+}
+
+/**
+ * Centralized dynamic article reading time calculation (~200 WPM).
+ * Includes title, subtitle/introduction, summary, headings, paragraphs,
+ * list items, and structured content while stripping HTML/scripts/styles.
+ * Always rounds up to a whole minute with a minimum of 1 minute.
+ */
+export function calculateReadingTime(
+  content: string | ReadingTimeInput,
+  wordsPerMinute = DEFAULT_READING_WPM
+): number {
+  const safeWpm = wordsPerMinute >= 100 && wordsPerMinute <= 400 ? wordsPerMinute : DEFAULT_READING_WPM;
+
+  const combinedText =
+    typeof content === "string"
+      ? extractReadableTextForReadingTime(content)
+      : [
+          extractReadableTextForReadingTime(content.title),
+          extractReadableTextForReadingTime(content.subtitle),
+          extractReadableTextForReadingTime(content.summary),
+          extractReadableTextForReadingTime(content.contentHtml),
+          content.contentJson ? extractReadableTextForReadingTime(content.contentJson) : "",
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .trim();
+
+  if (!combinedText) return 1;
+  const words = combinedText.split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.ceil(words / safeWpm));
+}
+
 export function estimateReadingMinutes(htmlContent: string): number {
-  const plain = stripHtmlToPlainText(htmlContent);
-  if (!plain) return 1;
-  const words = plain.split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.ceil(words / 200));
+  return calculateReadingTime(htmlContent);
 }
 
 const BOT_UA_PATTERN =

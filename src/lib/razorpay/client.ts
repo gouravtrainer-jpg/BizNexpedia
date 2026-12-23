@@ -14,6 +14,11 @@ export function hasRazorpayCredentials(): boolean {
   );
 }
 
+export function hasRazorpayWebhookSecret(): boolean {
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET?.trim();
+  return Boolean(secret && !secret.includes("your_webhook"));
+}
+
 export function getConfiguredPaymentMode(): PaymentMode {
   const explicit = process.env.PAYMENT_MODE?.trim().toLowerCase();
   if (explicit === "manual") return "manual";

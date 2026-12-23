@@ -189,7 +189,7 @@ describe("Hostinger Launch Readiness & Temporary Manual Payment Mode", () => {
           beneficiaryName: "BizNexpedia India",
           upiId: "official@bank",
           instructionsNote: "Submit UTR within 24 hours.",
-          supportContact: "support@biznexpedia.com",
+          supportContact: "hello@biznexpedia.com",
         }),
       })
     );

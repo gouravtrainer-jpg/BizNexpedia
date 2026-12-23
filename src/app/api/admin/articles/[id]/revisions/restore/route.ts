@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserContext } from "@/lib/auth/rbac";
 import { canUserAuthorArticles } from "@/lib/data/articles";
-import { estimateReadingMinutes, sanitizeArticleHtml } from "@/lib/articles/sanitize";
+import { calculateReadingTime, sanitizeArticleHtml } from "@/lib/articles/sanitize";
 import { logAuditEvent } from "@/lib/security/audit";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { isSupabaseConfigured } from "@/lib/utils";
@@ -84,15 +84,23 @@ export async function POST(
   }
 
   const snap = (revision.snapshot_json ?? {}) as Record<string, unknown>;
+  const restoredTitle = String(snap.title ?? article.title);
+  const restoredSubtitle = String(snap.subtitle ?? article.subtitle ?? "");
+  const restoredSummary = String(snap.summary ?? article.summary ?? "");
   const restoredHtml = sanitizeArticleHtml(String(snap.content_html ?? article.content_html ?? ""));
-  const readingMinutes = estimateReadingMinutes(restoredHtml);
+  const readingMinutes = calculateReadingTime({
+    title: restoredTitle,
+    subtitle: restoredSubtitle,
+    summary: restoredSummary,
+    contentHtml: restoredHtml,
+  });
 
   let updQuery = db
     .from("articles")
     .update({
-      title: String(snap.title ?? article.title),
-      subtitle: String(snap.subtitle ?? article.subtitle ?? ""),
-      summary: String(snap.summary ?? article.summary ?? ""),
+      title: restoredTitle,
+      subtitle: restoredSubtitle,
+      summary: restoredSummary,
       content_html: restoredHtml,
       cover_image_url: String(snap.cover_image_url ?? article.cover_image_url ?? ""),
       references_json: Array.isArray(snap.references_json)

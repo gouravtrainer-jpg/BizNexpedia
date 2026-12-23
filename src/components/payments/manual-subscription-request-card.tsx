@@ -40,7 +40,7 @@ export function ManualSubscriptionRequestCard({
   isPremiumActive,
   existingRequests,
   paymentInstructions,
-  supportEmail = "support@biznexpedia.com",
+  supportEmail = "hello@biznexpedia.com",
   paymentMode = "manual",
 }: {
   defaultAccountType: AccountType;

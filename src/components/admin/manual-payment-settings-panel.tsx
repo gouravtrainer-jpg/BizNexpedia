@@ -156,7 +156,7 @@ export function ManualPaymentSettingsPanel({
             id="mp-support"
             value={supportContact}
             onChange={(e) => setSupportContact(e.target.value)}
-            placeholder="e.g., support@biznexpedia.com"
+            placeholder="e.g., hello@biznexpedia.com"
           />
         </div>
         <div className="space-y-1.5">

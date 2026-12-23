@@ -72,6 +72,8 @@ export default async function AdminEditArticlePage({
         initialMedia={(mediaRows as ArticleMediaRecord[]) ?? []}
         isEditorialStaff={ctx.isEditorialStaff}
         isAdmin={ctx.isAdmin}
+        canDeleteArticle={ctx.isAdmin}
+        deleteRedirectHref="/admin/articles"
       />
 
       <div className="grid gap-6 lg:grid-cols-2">

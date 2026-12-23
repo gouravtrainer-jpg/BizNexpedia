@@ -112,9 +112,46 @@ export async function processClaimedWebhookEvent(
         } catch (notifErr) {
           console.error("[Razorpay Webhook] Non-fatal notification error:", notifErr);
         }
+      } else if (failRecord?.status === "ignored_unknown_order") {
+        // Fallback for account/article subscription orders stored in article_payments
+        const { data: artPay } = await admin
+          .from("article_payments")
+          .select("id, user_id, status")
+          .eq("razorpay_order_id", paymentEntity.order_id)
+          .maybeSingle();
+
+        const typedArtPay = artPay as
+          | { id: string; user_id: string; status: string }
+          | null;
+
+        if (typedArtPay && typedArtPay.status === "pending") {
+          const failureReason =
+            paymentEntity.error_description || "Payment failed or declined";
+          await admin
+            .from("article_payments")
+            .update({
+              status: "failed",
+              failure_reason: failureReason,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", typedArtPay.id)
+            .eq("status", "pending");
+
+          try {
+            await dispatchNotification({
+              userId: typedArtPay.user_id,
+              type: "payment_failed",
+              title: "Subscription Payment Failed",
+              message: `Subscription payment attempt failed (${failureReason}). You can retry from Billing.`,
+              actionUrl: "/dashboard/billing",
+            });
+          } catch (notifErr) {
+            console.error("[Razorpay Webhook] Non-fatal notification error:", notifErr);
+          }
+        }
       }
     } else if (eventType === "refund.processed" && refundEntity?.payment_id) {
-      const { error } = await admin.rpc("process_razorpay_payment_refunded", {
+      const { data: refundRes, error } = await admin.rpc("process_razorpay_payment_refunded", {
         p_payment_id: refundEntity.payment_id,
         p_refund_id: refundEntity.id ?? null,
         p_refund_amount_paise:
@@ -122,6 +159,54 @@ export async function processClaimedWebhookEvent(
       });
       if (error) {
         throw new Error(`Payment refund settlement failed: ${error.message}`);
+      }
+
+      const refundRecord = refundRes as { status?: string } | null;
+      if (refundRecord?.status === "ignored_unknown_payment") {
+        // Fallback for account/article subscription refunds stored in article_payments
+        const { data: artPay } = await admin
+          .from("article_payments")
+          .select("id, user_id, status, amount_paise")
+          .eq("razorpay_payment_id", refundEntity.payment_id)
+          .maybeSingle();
+
+        const typedArtPay = artPay as
+          | { id: string; user_id: string; status: string; amount_paise: number }
+          | null;
+
+        if (typedArtPay && typedArtPay.status === "paid") {
+          const refundAmount =
+            typeof refundEntity.amount === "number"
+              ? refundEntity.amount
+              : typedArtPay.amount_paise;
+          if (refundAmount < 0 || refundAmount > typedArtPay.amount_paise) {
+            throw new Error("Refund amount exceeds original paid account payment amount");
+          }
+
+          const nowIso = new Date().toISOString();
+          await admin
+            .from("article_payments")
+            .update({
+              status: "refunded",
+              refund_id: refundEntity.id ?? null,
+              refund_amount_paise: refundAmount,
+              updated_at: nowIso,
+            })
+            .eq("id", typedArtPay.id)
+            .eq("status", "paid");
+
+          if (refundAmount >= typedArtPay.amount_paise) {
+            await admin
+              .from("article_subscriptions")
+              .update({
+                status: "cancelled",
+                cancelled_at: nowIso,
+                updated_at: nowIso,
+              })
+              .eq("payment_id", typedArtPay.id)
+              .in("status", ["active", "expiring"]);
+          }
+        }
       }
     }
 
