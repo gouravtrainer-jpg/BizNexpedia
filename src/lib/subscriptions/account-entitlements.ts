@@ -80,7 +80,7 @@ export function normalizeAccountType(raw: unknown): AccountType | null {
 }
 
 export function inferAccountTypeFromCategorySlug(slug?: string | null): AccountType {
-  return slug === "individual" ? "individual" : "business";
+  return slug === "individual" || slug === "doctor" ? "individual" : "business";
 }
 
 export function isSubscriptionActiveAt(

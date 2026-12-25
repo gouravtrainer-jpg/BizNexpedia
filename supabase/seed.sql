@@ -73,6 +73,19 @@ VALUES
     365,
     5,
     TRUE
+  ),
+  (
+    'doctor',
+    'Doctors & Medical Professionals',
+    'Doctor / Medical Professional',
+    'Licensed physicians, surgeons, dentists, AYUSH practitioners, and medical specialists across India.',
+    'Stethoscope',
+    'DOC',
+    FALSE,
+    0,
+    365,
+    6,
+    TRUE
   )
 ON CONFLICT (slug) DO UPDATE SET
   name = EXCLUDED.name,
@@ -89,12 +102,14 @@ DECLARE
   v_brd UUID;
   v_org UUID;
   v_ins UUID;
+  v_doc UUID;
 BEGIN
   SELECT id INTO v_ind FROM public.categories WHERE slug = 'individual';
   SELECT id INTO v_biz FROM public.categories WHERE slug = 'business';
   SELECT id INTO v_brd FROM public.categories WHERE slug = 'brand';
   SELECT id INTO v_org FROM public.categories WHERE slug = 'organisation';
   SELECT id INTO v_ins FROM public.categories WHERE slug = 'institution';
+  SELECT id INTO v_doc FROM public.categories WHERE slug = 'doctor';
 
   -- INDIVIDUAL FIELDS
   INSERT INTO public.category_fields (category_id, field_key, label, field_type, placeholder, help_text, options_json, is_required, is_searchable, is_public, section_group, sort_order)
@@ -146,6 +161,26 @@ BEGIN
     (v_ins, 'leadership_head', 'Vice-Chancellor / Director / Principal', 'text', 'Current institutional head', NULL, '[]'::jsonb, FALSE, TRUE, TRUE, 'identity', 3),
     (v_ins, 'faculties_departments', 'Faculties, Departments & Centres', 'textarea', 'Major academic or research divisions', NULL, '[]'::jsonb, TRUE, TRUE, TRUE, 'details', 4),
     (v_ins, 'campus_details', 'Campus & Facilities', 'textarea', 'Campus size, libraries, labs, hospitals, or innovation centres', NULL, '[]'::jsonb, FALSE, FALSE, TRUE, 'details', 5)
+  ON CONFLICT (category_id, field_key) DO NOTHING;
+
+  -- DOCTOR / MEDICAL PROFESSIONAL FIELDS
+  INSERT INTO public.category_fields (category_id, field_key, label, field_type, placeholder, help_text, options_json, is_required, is_searchable, is_public, section_group, sort_order)
+  VALUES
+    (v_doc, 'languages_known', 'Languages', 'tags', 'e.g., English, Hindi, Marathi', 'Languages spoken with patients.', '[]'::jsonb, FALSE, FALSE, TRUE, 'basic_personal', 1),
+    (v_doc, 'medical_qualification', 'Medical Qualification', 'text', 'e.g., MBBS, MD (General Medicine)', 'Primary medical degree(s) and fellowships.', '["MBBS","MD","MS","BDS","MDS","DM","MCh","DNB","BAMS","BHMS","BUMS","Fellowship"]'::jsonb, TRUE, TRUE, TRUE, 'professional', 2),
+    (v_doc, 'specialization', 'Specialization', 'text', 'e.g., Cardiology, Pediatrics, Orthopedics', 'Primary clinical or surgical specialty.', '["General Medicine","Cardiology","Dermatology","Pediatrics","Orthopedics","Gynecology & Obstetrics","Neurology","Ophthalmology","ENT","Psychiatry","Dentistry","General Surgery","Oncology","Gastroenterology","Pulmonology","Urology","Endocrinology","Radiology","Ayurveda","Homeopathy","Other"]'::jsonb, TRUE, TRUE, TRUE, 'professional', 3),
+    (v_doc, 'total_experience_years', 'Total Experience (years)', 'number', 'e.g., 12', 'Total years of clinical practice.', '[]'::jsonb, FALSE, FALSE, TRUE, 'professional', 4),
+    (v_doc, 'medical_registration_number', 'Medical Registration Number', 'text', 'e.g., MMC-2016/04/1234', 'Reviewed by administrators; does not automatically grant a Verified badge.', '[]'::jsonb, TRUE, FALSE, FALSE, 'professional_private', 5),
+    (v_doc, 'medical_registration_council', 'Medical Registration Council', 'text', 'e.g., National Medical Commission (NMC) / Maharashtra Medical Council', 'Issuing state or national medical council reviewed by administrators.', '[]'::jsonb, TRUE, FALSE, FALSE, 'professional_private', 6),
+    (v_doc, 'hospital_clinic_name', 'Hospital or Clinic Name', 'text', 'e.g., Apollo Hospitals / Care Clinic', 'Primary hospital, nursing home, or clinic name.', '[]'::jsonb, TRUE, TRUE, TRUE, 'practice', 7),
+    (v_doc, 'current_designation', 'Current Designation', 'text', 'e.g., Senior Consultant Cardiologist', 'Clinical position at the hospital or clinic.', '[]'::jsonb, FALSE, TRUE, TRUE, 'practice', 8),
+    (v_doc, 'practice_city', 'Practice City', 'text', 'e.g., Nagpur', 'City where the hospital or clinic is located.', '[]'::jsonb, FALSE, TRUE, TRUE, 'practice', 9),
+    (v_doc, 'consultation_mode', 'Consultation Mode', 'select', 'Select consultation mode', 'Available patient consultation format.', '["Online","Offline","Both"]'::jsonb, TRUE, TRUE, TRUE, 'practice', 10),
+    (v_doc, 'achievements_summary', 'Achievements', 'textarea', 'Awards, Recognitions, Research, Notable Contributions', 'Single summary of honors, research papers, or notable clinical contributions.', '[]'::jsonb, FALSE, TRUE, TRUE, 'achievements', 11),
+    (v_doc, 'books_publications', 'Books / Publications', 'tags', NULL, 'Published medical books, monographs, or clinical guides.', '[]'::jsonb, FALSE, FALSE, TRUE, 'publications', 12),
+    (v_doc, 'available_for_collaboration', 'Available for Collaboration', 'boolean', NULL, 'Whether available for medical talks, camps, or media collaborations.', '[]'::jsonb, FALSE, FALSE, TRUE, 'collaboration', 13),
+    (v_doc, 'collaboration_types', 'Collaboration Types', 'tags', NULL, 'Selected collaboration formats when available.', '["Guest Lecture","Podcast","Webinar","Health Camp","Conference","Other"]'::jsonb, FALSE, FALSE, TRUE, 'collaboration', 14),
+    (v_doc, 'declaration_accepted', 'Declaration Accepted', 'boolean', NULL, 'Author confirmation prior to editorial submission.', '[]'::jsonb, TRUE, FALSE, FALSE, 'declaration', 15)
   ON CONFLICT (category_id, field_key) DO NOTHING;
 END $$;
 

@@ -60,7 +60,7 @@ export function AccountSettingsForm({
   const [avatarOk, setAvatarOk] = useState<string | null>(null);
 
   const [fullName, setFullName] = useState(initialFullName);
-  const [accountType, setAccountType] = useState<AccountType>(initialAccountType);
+  const accountType = initialAccountType;
   const [phoneCountryCode, setPhoneCountryCode] = useState(initialPhoneCode || "+91");
   const [phoneNumber, setPhoneNumber] = useState(initialPhoneNumber);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -162,7 +162,6 @@ export function AccountSettingsForm({
         body: JSON.stringify({
           mode: "profile",
           fullName,
-          accountType,
           phoneCountryCode,
           phoneNumber,
         }),
@@ -377,15 +376,19 @@ export function AccountSettingsForm({
 
               <div className="space-y-1.5">
                 <Label htmlFor="acct-type">Account Type</Label>
-                <select
+                <Input
                   id="acct-type"
-                  value={accountType}
-                  onChange={(e) => setAccountType(e.target.value as AccountType)}
-                  className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-navy-900"
-                >
-                  <option value="individual">Individual Account (Free ₹0 · Premium ₹299/yr)</option>
-                  <option value="business">Business Account (Free ₹0 · Premium ₹499/yr)</option>
-                </select>
+                  value={
+                    accountType === "business"
+                      ? "Business Account (Free ₹0 · Premium ₹499/yr)"
+                      : "Individual Account (Free ₹0 · Premium ₹299/yr)"
+                  }
+                  disabled
+                  className="bg-slate-100 text-slate-700"
+                />
+                <p className="text-[11px] text-slate-500">
+                  Account type is set at registration. Contact support if you need an administrator to review your account tier.
+                </p>
               </div>
 
               <div className="space-y-1.5">

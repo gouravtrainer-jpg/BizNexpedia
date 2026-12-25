@@ -105,9 +105,9 @@ export const profileUpsertSchema = z.object({
     .transform((v) => (v === "" || v === undefined ? null : v)),
   addressLine1: z.string().trim().max(200).default(""),
   addressLine2: z.string().trim().max(200).default(""),
-  city: z.string().trim().min(1, "City is required").max(100),
+  city: z.string().trim().max(100).default(""),
   district: z.string().trim().max(100).default(""),
-  state: z.string().trim().min(1, "State / UT is required").max(100),
+  state: z.string().trim().max(100).default(""),
   pinCode: z
     .string()
     .trim()

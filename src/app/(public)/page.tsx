@@ -14,6 +14,7 @@ import {
   ArrowRight,
   Sparkles,
   CheckCircle2,
+  Stethoscope,
 } from "lucide-react";
 import { DEFAULT_CATEGORIES } from "@/lib/data/categories";
 import { getHomepageDiscoveryData } from "@/lib/data/public-profiles";
@@ -41,6 +42,7 @@ const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>
   Award,
   Landmark,
   GraduationCap,
+  Stethoscope,
 };
 
 export default async function HomePage() {
@@ -100,7 +102,7 @@ export default async function HomePage() {
                 Structured Knowledge Taxonomy
               </p>
               <h2 className="mt-1 font-serif text-2xl font-bold text-navy-900 sm:text-3xl">
-                Explore Five Pillars of BizNexpedia
+                Explore BizNexpedia Categories
               </h2>
             </div>
             <Link
@@ -111,7 +113,7 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {DEFAULT_CATEGORIES.map((cat) => {
               const Icon = CATEGORY_ICONS[cat.icon] ?? Building2;
               const count = discovery.categoryCounts[cat.slug] ?? 0;

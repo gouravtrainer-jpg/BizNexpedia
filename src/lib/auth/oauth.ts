@@ -2,6 +2,63 @@ import type { AppRole } from "@/types/database";
 
 const DEFAULT_PRODUCTION_APP_URL = "https://biznexpedia.com";
 
+function isAllowedOriginHost(hostWithOptionalPort: string, fallbackHost: string): boolean {
+  const hostname = hostWithOptionalPort.split(":")[0]?.toLowerCase() ?? "";
+  if (!hostname || hostname === "0.0.0.0") return false;
+
+  const allowed = new Set<string>(["localhost", "127.0.0.1", "biznexpedia.com", "www.biznexpedia.com"]);
+  if (fallbackHost) {
+    const cleanFallback = fallbackHost.split(":")[0]?.toLowerCase() ?? "";
+    if (cleanFallback && cleanFallback !== "0.0.0.0") {
+      allowed.add(cleanFallback);
+    }
+  }
+  const configuredUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configuredUrl) {
+    try {
+      const configuredHost = new URL(configuredUrl).hostname.toLowerCase();
+      if (configuredHost) {
+        allowed.add(configuredHost);
+        if (!configuredHost.startsWith("www.") && configuredHost.includes(".")) {
+          allowed.add(`www.${configuredHost}`);
+        }
+      }
+    } catch {
+      // Ignore invalid env URL
+    }
+  }
+
+  return allowed.has(hostname);
+}
+
+/**
+ * Resolves the canonical public origin for redirects and auth email links,
+ * preventing spoofed X-Forwarded-Host injection and 0.0.0.0 proxy leaks.
+ */
+export function resolveSafeAppOrigin(request: Request): string {
+  const rawOrigin = new URL(request.url).origin;
+  const fallbackUrl = new URL(rawOrigin);
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+
+  if (forwardedHost && isAllowedOriginHost(forwardedHost, fallbackUrl.host)) {
+    const proto = forwardedProto === "http" ? "http" : "https";
+    return `${proto}://${forwardedHost}`;
+  }
+
+  if (
+    rawOrigin.includes("0.0.0.0") ||
+    fallbackUrl.hostname === "localhost" ||
+    fallbackUrl.hostname === "127.0.0.1"
+  ) {
+    const configured = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
+    if (configured) return configured;
+    if (rawOrigin.includes("0.0.0.0")) return DEFAULT_PRODUCTION_APP_URL;
+  }
+
+  return rawOrigin;
+}
+
 /**
  * Ensures internal redirect paths never point off-origin or use protocol-relative bypasses.
  */

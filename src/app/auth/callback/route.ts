@@ -4,6 +4,7 @@ import { ensureUserProfile } from "@/lib/auth/ensure-user-profile";
 import {
   mapOAuthCallbackErrorKey,
   resolvePostAuthRedirectPath,
+  resolveSafeAppOrigin,
   sanitizeAuthRedirectPath,
 } from "@/lib/auth/oauth";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
@@ -11,53 +12,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/utils";
 import type { AppRole } from "@/types/database";
-
-function isAllowedOriginHost(hostWithOptionalPort: string, fallbackHost: string): boolean {
-  const hostname = hostWithOptionalPort.split(":")[0]?.toLowerCase() ?? "";
-  if (!hostname || hostname === "0.0.0.0") return false;
-
-  const allowed = new Set<string>(["localhost", "127.0.0.1", "biznexpedia.com", "www.biznexpedia.com"]);
-  if (fallbackHost) {
-    const cleanFallback = fallbackHost.split(":")[0]?.toLowerCase() ?? "";
-    if (cleanFallback && cleanFallback !== "0.0.0.0") {
-      allowed.add(cleanFallback);
-    }
-  }
-  const configuredUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (configuredUrl) {
-    try {
-      const configuredHost = new URL(configuredUrl).hostname.toLowerCase();
-      if (configuredHost) {
-        allowed.add(configuredHost);
-        if (!configuredHost.startsWith("www.") && configuredHost.includes(".")) {
-          allowed.add(`www.${configuredHost}`);
-        }
-      }
-    } catch {
-      // Ignore invalid env URL
-    }
-  }
-
-  return allowed.has(hostname);
-}
-
-function resolveCallbackOrigin(request: Request, fallbackOrigin: string): string {
-  const fallbackUrl = new URL(fallbackOrigin);
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
-
-  if (forwardedHost && isAllowedOriginHost(forwardedHost, fallbackUrl.host)) {
-    const proto = forwardedProto === "http" ? "http" : "https";
-    return `${proto}://${forwardedHost}`;
-  }
-
-  if (fallbackOrigin.includes("0.0.0.0")) {
-    const configured = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
-    if (configured) return configured;
-  }
-
-  return fallbackOrigin;
-}
 
 async function fetchRolesForUser(
   userId: string,
@@ -91,8 +45,8 @@ async function fetchRolesForUser(
 }
 
 export async function GET(request: Request) {
-  const { searchParams, origin: rawOrigin } = new URL(request.url);
-  const origin = resolveCallbackOrigin(request, rawOrigin);
+  const { searchParams } = new URL(request.url);
+  const origin = resolveSafeAppOrigin(request);
 
   const ip = getClientIp(request);
   const rl = await checkRateLimit(`auth:callback:${ip}`, 30, 60_000);

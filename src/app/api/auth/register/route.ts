@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { ensureUserProfile } from "@/lib/auth/ensure-user-profile";
+import { resolveSafeAppOrigin } from "@/lib/auth/oauth";
 import { registerSchema } from "@/lib/validation/schemas";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { isSupabaseConfigured } from "@/lib/utils";
@@ -45,8 +46,7 @@ export async function POST(request: Request) {
 
   const { fullName, email, password, phoneCountryCode, phoneNumber, accountType, redirectTo } = parsed.data;
   const normalizedAccountType = accountType === "business" ? "business" : "individual";
-  const appOrigin =
-    process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || new URL(request.url).origin;
+  const appOrigin = resolveSafeAppOrigin(request);
   const safeNext =
     redirectTo &&
     redirectTo.startsWith("/") &&

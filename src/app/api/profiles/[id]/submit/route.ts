@@ -7,6 +7,7 @@ import {
   getActiveProfileEditRequest,
   UNLOCKED_EDIT_REQUEST_STATUSES,
 } from "@/lib/profiles/edit-requests";
+import { validateDoctorSubmission } from "@/lib/profiles/doctor";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { logAuditEvent } from "@/lib/security/audit";
 import { dispatchNotification } from "@/lib/notifications/dispatcher";
@@ -44,10 +45,17 @@ export async function POST(
     const admin = createAdminClient();
     const { data: liveProfile } = await admin
       .from("profiles")
-      .select("id, owner_user_id, display_name, biznex_id, editorial_status")
+      .select("id, owner_user_id, display_name, biznex_id, editorial_status, category:categories(slug)")
       .eq("id", id)
       .is("deleted_at", null)
       .maybeSingle();
+
+    const liveCat = liveProfile
+      ? Array.isArray(liveProfile.category)
+        ? liveProfile.category[0]
+        : liveProfile.category
+      : null;
+    const liveCatSlug = (liveCat as { slug?: string } | null)?.slug;
 
     if (liveProfile && liveProfile.editorial_status === "approved") {
       if (liveProfile.owner_user_id !== ctx.userId) {
@@ -84,6 +92,22 @@ export async function POST(
           },
           { status: 400 }
         );
+      }
+
+      if (liveCatSlug === "doctor") {
+        const docCheck = validateDoctorSubmission({
+          displayName: sp.display_name,
+          overview: sp.overview,
+          city: sp.city,
+          state: sp.state,
+          fieldValues: stagedSnapshot.fieldValues ?? {},
+        });
+        if (!docCheck.ok) {
+          return NextResponse.json(
+            { error: docCheck.errors[0], issues: docCheck.errors },
+            { status: 400 }
+          );
+        }
       }
 
       const { data: maxRevRows } = await admin
@@ -211,6 +235,53 @@ export async function POST(
   }
 
   const supabase = await createClient();
+
+  // Enforce Doctor-specific required fields + Declaration server-side before RPC submission
+  try {
+    const { data: profMeta } = await supabase
+      .from("profiles")
+      .select(
+        "display_name, overview, city, state, owner_user_id, category:categories(slug), field_values:profile_field_values(value_text, value_json, field:category_fields(field_key))"
+      )
+      .eq("id", id)
+      .is("deleted_at", null)
+      .maybeSingle();
+
+    if (profMeta && profMeta.owner_user_id === ctx.userId) {
+      const catMeta = Array.isArray(profMeta.category)
+        ? profMeta.category[0]
+        : profMeta.category;
+      if ((catMeta as { slug?: string } | null)?.slug === "doctor") {
+        const fvMap: Record<string, unknown> = {};
+        const fvRows = (profMeta.field_values ?? []) as Array<{
+          value_text?: string | null;
+          value_json?: unknown;
+          field?: { field_key?: string } | Array<{ field_key?: string }> | null;
+        }>;
+        for (const r of fvRows) {
+          const fObj = Array.isArray(r.field) ? r.field[0] : r.field;
+          const k = fObj?.field_key;
+          if (k) fvMap[k] = r.value_json ?? r.value_text ?? "";
+        }
+        const docCheck = validateDoctorSubmission({
+          displayName: profMeta.display_name,
+          overview: profMeta.overview,
+          city: profMeta.city,
+          state: profMeta.state,
+          fieldValues: fvMap,
+        });
+        if (!docCheck.ok) {
+          return NextResponse.json(
+            { error: docCheck.errors[0], issues: docCheck.errors },
+            { status: 400 }
+          );
+        }
+      }
+    }
+  } catch {
+    // Let submit_profile RPC handle missing/forbidden errors cleanly if query fails
+  }
+
   const { data: result, error: rpcErr } = await supabase.rpc("submit_profile", {
     p_profile_id: id,
   });

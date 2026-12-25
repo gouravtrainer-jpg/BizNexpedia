@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserContext } from "@/lib/auth/rbac";
 import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitlements";
@@ -126,41 +127,54 @@ export async function PATCH(request: Request) {
   }
 
   const { fullName, phoneCountryCode, phoneNumber, accountType } = parsedProfile.data;
+  const currentAccountType =
+    ctx.profile?.account_type === "business" ? "business" : "individual";
+
+  if (accountType && accountType !== currentAccountType && !ctx.isAdmin) {
+    return NextResponse.json(
+      {
+        error:
+          "Account type cannot be changed directly. Contact support or an administrator for account tier updates.",
+      },
+      { status: 403 }
+    );
+  }
 
   const updateRow: Record<string, unknown> = {
     full_name: fullName,
     phone_country_code: phoneCountryCode,
     phone_number: phoneNumber || "",
   };
-  if (accountType) {
-    updateRow.account_type = accountType;
-  }
 
-  let { data: updatedProfile, error: updErr } = await supabase
-    .from("user_profiles")
-    .update(updateRow)
-    .eq("id", ctx.userId)
-    .select("*")
-    .maybeSingle();
+  let updatedProfile: Record<string, unknown> | null = null;
+  let updErr: { code?: string; message?: string } | null = null;
 
-  // Compatibility fallback if 202612190004 column `account_type` has not been applied to live DB yet
-  if (
-    updErr &&
-    accountType &&
-    (updErr.code === "42703" || (updErr.message ?? "").includes("account_type"))
-  ) {
-    const fallbackRes = await supabase
+  if (accountType && accountType !== currentAccountType && ctx.isAdmin) {
+    try {
+      const admin = createAdminClient();
+      const res = await admin
+        .from("user_profiles")
+        .update({ ...updateRow, account_type: accountType })
+        .eq("id", ctx.userId)
+        .select("*")
+        .maybeSingle();
+      updatedProfile = res.data as Record<string, unknown> | null;
+      updErr = res.error;
+    } catch {
+      return NextResponse.json(
+        { error: "Administrative service client is unavailable." },
+        { status: 503 }
+      );
+    }
+  } else {
+    const res = await supabase
       .from("user_profiles")
-      .update({
-        full_name: fullName,
-        phone_country_code: phoneCountryCode,
-        phone_number: phoneNumber || "",
-      })
+      .update(updateRow)
       .eq("id", ctx.userId)
       .select("*")
       .maybeSingle();
-    updatedProfile = fallbackRes.data;
-    updErr = fallbackRes.error;
+    updatedProfile = res.data as Record<string, unknown> | null;
+    updErr = res.error;
   }
 
   if (updErr) {
@@ -176,14 +190,16 @@ export async function PATCH(request: Request) {
       full_name: fullName,
       phone_country_code: phoneCountryCode,
       phone_number: phoneNumber || "",
-      ...(accountType ? { account_type: accountType } : {}),
     },
   });
 
   return NextResponse.json({
     ok: true,
     mode: "profile",
-    accountType: accountType ?? ctx.profile?.account_type ?? "individual",
+    accountType:
+      ctx.isAdmin && accountType
+        ? accountType
+        : currentAccountType,
     profile: updatedProfile ?? ctx.profile,
   });
 }

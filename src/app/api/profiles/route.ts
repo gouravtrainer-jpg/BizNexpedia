@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserContext } from "@/lib/auth/rbac";
 import { profileUpsertSchema } from "@/lib/validation/schemas";
+import { normalizeDoctorFieldValues } from "@/lib/profiles/doctor";
 import { slugifyProfileName } from "@/lib/workflows/status-machine";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { logAuditEvent } from "@/lib/security/audit";
@@ -95,6 +96,23 @@ export async function POST(request: Request) {
     const initialPaymentStatus = category.is_paid_required ? "pending" : "not_required";
     const initialSubscriptionStatus = "not_applicable";
 
+    let effectiveFieldValues = input.fieldValues ?? {};
+    let effectivePrimaryRole = input.primaryIndustryOrRole;
+
+    if (category.slug === "doctor") {
+      const normalizedDoctor = normalizeDoctorFieldValues(effectiveFieldValues);
+      if (normalizedDoctor.error) {
+        return NextResponse.json(
+          { error: normalizedDoctor.error },
+          { status: 400 }
+        );
+      }
+      effectiveFieldValues = normalizedDoctor.fieldValues;
+      if (!effectivePrimaryRole.trim() && typeof effectiveFieldValues.specialization === "string") {
+        effectivePrimaryRole = effectiveFieldValues.specialization;
+      }
+    }
+
     const { data: created, error: insertErr } = await supabase
       .from("profiles")
       .insert({
@@ -106,7 +124,7 @@ export async function POST(request: Request) {
         tagline: input.tagline,
         overview: input.overview,
         description: input.description,
-        primary_industry_or_role: input.primaryIndustryOrRole,
+        primary_industry_or_role: effectivePrimaryRole,
         established_year: input.establishedYear ?? null,
         address_line1: input.addressLine1,
         address_line2: input.addressLine2,
@@ -148,7 +166,7 @@ export async function POST(request: Request) {
     }
 
     // Upsert dynamic category field values
-    const fieldEntries = Object.entries(input.fieldValues ?? {});
+    const fieldEntries = Object.entries(effectiveFieldValues);
     if (fieldEntries.length > 0) {
       const { data: catFields, error: cfErr } = await supabase
         .from("category_fields")

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserContext } from "@/lib/auth/rbac";
-import { canUserAuthorArticles } from "@/lib/data/articles";
+import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitlements";
 import { calculateReadingTime, sanitizeArticleHtml } from "@/lib/articles/sanitize";
 import { logAuditEvent } from "@/lib/security/audit";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
@@ -35,8 +35,13 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const authCheck = await canUserAuthorArticles(ctx.userId, ctx.isEditorialStaff);
-  if (!authCheck.allowed) {
+  const { db, isServiceRole } = await getRestoreDb();
+  const entitlement = await getUserAccountEntitlement(ctx.userId, {
+    client: db,
+    isEditorialStaff: ctx.isEditorialStaff,
+    isAdmin: ctx.isAdmin,
+  });
+  if (!entitlement.canCreateArticleDraft) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -56,7 +61,6 @@ export async function POST(
     return NextResponse.json({ error: "Valid revisionId is required" }, { status: 400 });
   }
 
-  const { db, isServiceRole } = await getRestoreDb();
   const [{ data: article }, { data: revision }] = await Promise.all([
     db.from("articles").select("*").eq("id", id).is("deleted_at", null).maybeSingle(),
     db

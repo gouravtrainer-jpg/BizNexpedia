@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, GitCompare, ShieldAlert } from "lucide-react";
+import { ArrowLeft, GitCompare, ShieldAlert, Stethoscope } from "lucide-react";
 import { requireEditorialOrAdminUser } from "@/lib/auth/rbac";
+import { extractDoctorViewData } from "@/lib/profiles/doctor";
 import {
   buildLiveProfileSnapshot,
   computeProfileDiffs,
@@ -87,6 +88,13 @@ export default async function AdminProfileDetailPage({
 
   const cat = Array.isArray(profile.category) ? profile.category[0] : profile.category;
   const owner = Array.isArray(profile.owner) ? profile.owner[0] : profile.owner;
+  const isDoctorProfile = (cat as { slug?: string } | null)?.slug === "doctor";
+  const doctorReviewData = isDoctorProfile
+    ? extractDoctorViewData(
+        profile as Profile,
+        ((fieldValues as Array<ProfileFieldValue & { field?: CategoryField | null }>) ?? [])
+      )
+    : null;
   const editRequests = (editRequestsData as ProfileEditRequestRecord[] | null) ?? [];
   const activeEditRequest =
     editRequests.find((r) =>
@@ -310,6 +318,71 @@ export default async function AdminProfileDetailPage({
                   )}
                 </div>
               )}
+          </CardContent>
+        </Card>
+      )}
+
+      {doctorReviewData && (
+        <Card className="border-royal-200 bg-white">
+          <CardHeader className="border-b border-slate-100 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base text-navy-900">
+                  <Stethoscope className="h-4 w-4 text-royal-600" />
+                  Doctor Qualification &amp; Medical Registration Review
+                </CardTitle>
+                <CardDescription>
+                  Review submitted qualification and statutory council registration details. Editorial approval does not automatically mark registration as Verified — formal Verification must be approved separately in Verification Review.
+                </CardDescription>
+              </div>
+              <Badge variant="royal">Doctor / DOC</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="grid gap-4 pt-4 text-xs sm:grid-cols-2 lg:grid-cols-3">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">Medical Qualification</p>
+              <p className="mt-1 text-sm font-medium text-navy-900">
+                {doctorReviewData.medicalQualification || "—"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">Specialization</p>
+              <p className="mt-1 text-sm font-medium text-navy-900">
+                {doctorReviewData.specialization || "—"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">Total Experience</p>
+              <p className="mt-1 text-sm font-medium text-navy-900">
+                {doctorReviewData.experienceYears ? `${doctorReviewData.experienceYears} years` : "—"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3">
+              <p className="font-semibold uppercase tracking-wide text-amber-800">Medical Registration Number</p>
+              <p className="mt-1 font-mono text-sm font-semibold text-navy-900">
+                {doctorReviewData.medicalRegistrationNumber || "Not provided"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3">
+              <p className="font-semibold uppercase tracking-wide text-amber-800">Medical Registration Council</p>
+              <p className="mt-1 text-sm font-medium text-navy-900">
+                {doctorReviewData.medicalRegistrationCouncil || "Not provided"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">Hospital / Clinic &amp; Mode</p>
+              <p className="mt-1 text-sm font-medium text-navy-900">
+                {doctorReviewData.hospitalClinicName || "—"}
+                {doctorReviewData.consultationMode ? ` (${doctorReviewData.consultationMode})` : ""}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:col-span-2 lg:col-span-3">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">Declaration &amp; Verification Rule</p>
+              <p className="mt-1 text-slate-700">
+                Declaration accepted: <strong>{doctorReviewData.declarationAccepted ? "Yes" : "No"}</strong> ·{" "}
+                Independent Verification status: <strong className="uppercase">{profile.verification_status}</strong>
+              </p>
+            </div>
           </CardContent>
         </Card>
       )}

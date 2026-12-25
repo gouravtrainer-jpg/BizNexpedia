@@ -25,6 +25,8 @@ import {
   isIndiaCountry,
 } from "@/lib/india/locations";
 import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
+import { getCategoryMetaBySlug } from "@/lib/data/categories";
+import { DoctorProfileForm } from "@/components/forms/doctor-profile-form";
 import { ProfileEditRequestControls } from "@/components/dashboard/profile-edit-request-controls";
 import { SearchableCombobox } from "@/components/ui/searchable-combobox";
 import { Button } from "@/components/ui/button";
@@ -72,10 +74,28 @@ export function DynamicProfileEditor({
   const router = useRouter();
   const isEditing = Boolean(initialProfile);
 
+  const dbDoctorCategory = useMemo(
+    () => categories.find((c) => c.slug === "doctor") ?? null,
+    [categories]
+  );
+
+  const effectiveCategories = useMemo(() => {
+    if (dbDoctorCategory) return categories;
+    const doctorMeta = getCategoryMetaBySlug("doctor");
+    if (!doctorMeta) return categories;
+    return [
+      ...categories,
+      {
+        id: "__doctor_pending_migration__",
+        ...doctorMeta,
+      },
+    ];
+  }, [categories, dbDoctorCategory]);
+
   const defaultCat =
-    categories.find((c) => c.id === initialProfile?.category_id) ??
-    categories.find((c) => c.slug === initialCategorySlug) ??
-    categories[0];
+    effectiveCategories.find((c) => c.id === initialProfile?.category_id) ??
+    effectiveCategories.find((c) => c.slug === initialCategorySlug) ??
+    effectiveCategories[0];
 
   const [profileId, setProfileId] = useState<string | null>(initialProfile?.id ?? null);
   const [categoryId, setCategoryId] = useState<string>(defaultCat?.id ?? "");
@@ -309,7 +329,7 @@ export function DynamicProfileEditor({
     setDistrict(nextDistrict);
   }
 
-  const selectedCategory = categories.find((c) => c.id === categoryId);
+  const selectedCategory = effectiveCategories.find((c) => c.id === categoryId);
   const activeFields = categoryFields
     .filter((f) => f.category_id === categoryId)
     .sort((a, b) => a.sort_order - b.sort_order);
@@ -813,6 +833,22 @@ export function DynamicProfileEditor({
     setFieldValues((prev) => ({ ...prev, [key]: val }));
   }
 
+  if (selectedCategory?.slug === "doctor") {
+    return (
+      <DoctorProfileForm
+        categories={effectiveCategories}
+        doctorCategoryId={selectedCategory.id}
+        doctorCategoryInDb={Boolean(dbDoctorCategory)}
+        onSelectCategoryId={(nextId) => setCategoryId(nextId)}
+        initialProfile={initialProfile}
+        initialFieldValues={initialFieldValues}
+        correctionNotes={correctionNotes}
+        latestEditRequest={latestEditRequest}
+        editRequestHistory={editRequestHistory}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Header status bar */}
@@ -982,7 +1018,7 @@ export function DynamicProfileEditor({
               onChange={(e) => setCategoryId(e.target.value)}
               className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-navy-900 disabled:bg-slate-100"
             >
-              {categories.map((c) => (
+              {effectiveCategories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name} ({c.id_prefix})
                 </option>

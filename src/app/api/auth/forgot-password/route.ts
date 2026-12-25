@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { resolveSafeAppOrigin } from "@/lib/auth/oauth";
 import { createClient } from "@/lib/supabase/server";
 import { forgotPasswordSchema } from "@/lib/validation/schemas";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
@@ -46,8 +47,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const appOrigin =
-    process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || new URL(request.url).origin;
+  const appOrigin = resolveSafeAppOrigin(request);
 
   try {
     const supabase = await createClient();

@@ -122,7 +122,23 @@ export type CategorySlug =
   | "business"
   | "brand"
   | "organisation"
-  | "institution";
+  | "institution"
+  | "doctor";
+
+export type DoctorConsultationMode = "Online" | "Offline" | "Both";
+
+export type DoctorCollaborationType =
+  | "Guest Lecture"
+  | "Podcast"
+  | "Webinar"
+  | "Health Camp"
+  | "Conference"
+  | "Other";
+
+export interface DoctorPublicationEntry {
+  name: string;
+  link: string;
+}
 
 export interface Category {
   id: string;

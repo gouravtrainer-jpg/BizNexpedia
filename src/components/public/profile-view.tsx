@@ -1,17 +1,23 @@
 import {
+  Award,
   BadgeCheck,
+  BookOpen,
+  Building2,
   Calendar,
   ExternalLink,
   Globe,
+  Handshake,
   Mail,
   MapPin,
   Phone,
   ShieldCheck,
+  Stethoscope,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ContactTrackLink } from "@/components/public/contact-track-link";
 import { MemberAvatar } from "@/components/shared/member-avatar";
+import { extractDoctorViewData } from "@/lib/profiles/doctor";
 import { sanitizeExternalUrl } from "@/lib/utils";
 import type {
   AccountType,
@@ -67,6 +73,9 @@ export function PublicProfileView({
   const gallery = media.filter((m) => m.media_type === "gallery");
   const isVerified = profile.verification_status === "verified";
   const categorySlug = category?.slug ?? "business";
+  const isPersonProfile = categorySlug === "individual" || categorySlug === "doctor";
+  const doctorData =
+    categorySlug === "doctor" ? extractDoctorViewData(profile, fieldValues) : null;
 
   const publicFields = fieldValues.filter((fv) => {
     if (!fv.field?.is_public) return false;
@@ -138,10 +147,10 @@ export function PublicProfileView({
                 <MemberAvatar
                   src={profile.logo_url}
                   name={profile.display_name}
-                  accountType={accountType ?? (categorySlug === "individual" ? "individual" : "business")}
+                  accountType={accountType ?? (isPersonProfile ? "individual" : "business")}
                   isPremiumActive={isPremiumActive}
                   size="xl"
-                  shape={categorySlug === "individual" ? "circle" : "rounded"}
+                  shape={isPersonProfile ? "circle" : "rounded"}
                 />
 
                 <div>
@@ -186,8 +195,14 @@ export function PublicProfileView({
                     {profile.established_year && (
                       <span className="inline-flex items-center gap-1">
                         <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                        {categorySlug === "individual" ? "Active since" : "Established"}{" "}
+                        {isPersonProfile ? "Active since" : "Established"}{" "}
                         {profile.established_year}
+                      </span>
+                    )}
+                    {doctorData?.experienceYears && (
+                      <span className="inline-flex items-center gap-1">
+                        <Stethoscope className="h-3.5 w-3.5 text-royal-600" />
+                        {doctorData.experienceYears}+ years clinical experience
                       </span>
                     )}
                   </div>
@@ -219,7 +234,9 @@ export function PublicProfileView({
             <Card>
               <CardHeader>
                 <CardTitle className="font-serif text-xl">
-                  {categorySlug === "individual"
+                  {categorySlug === "doctor"
+                    ? "Professional Biography"
+                    : categorySlug === "individual"
                     ? "Biography & Overview"
                     : categorySlug === "institution"
                     ? "Institutional Overview"
@@ -238,47 +255,220 @@ export function PublicProfileView({
               </CardContent>
             </Card>
 
-            {/* Category-Specific Structured Attributes */}
-            {publicFields.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="font-serif text-xl">
-                    {category?.singular_name || "Profile"} Specifications
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-5 sm:grid-cols-2">
-                  {publicFields.map((item) => {
-                    const isArray = Array.isArray(item.value_json);
-                    return (
-                      <div
-                        key={item.id}
-                        className={
-                          item.field?.field_type === "textarea"
-                            ? "sm:col-span-2"
-                            : ""
-                        }
-                      >
+            {doctorData ? (
+              <>
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 font-serif text-xl">
+                      <Stethoscope className="h-5 w-5 text-royal-600" />
+                      Clinical Qualifications &amp; Practice
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid gap-5 sm:grid-cols-2">
+                    {doctorData.medicalQualification && (
+                      <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                          {item.field?.label}
+                          Medical Qualification
                         </p>
-                        {isArray ? (
-                          <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {(item.value_json as string[]).map((tag) => (
-                              <Badge key={tag} variant="neutral">
-                                {tag}
-                              </Badge>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="mt-1 whitespace-pre-line text-sm text-navy-900">
-                            {item.value_text}
-                          </p>
-                        )}
+                        <p className="mt-1 text-sm font-medium text-navy-900">
+                          {doctorData.medicalQualification}
+                        </p>
                       </div>
-                    );
-                  })}
-                </CardContent>
-              </Card>
+                    )}
+                    {doctorData.specialization && (
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Specialization
+                        </p>
+                        <p className="mt-1 text-sm font-medium text-navy-900">
+                          {doctorData.specialization}
+                        </p>
+                      </div>
+                    )}
+                    {doctorData.experienceYears && (
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Experience
+                        </p>
+                        <p className="mt-1 text-sm text-navy-900">
+                          {doctorData.experienceYears} years
+                        </p>
+                      </div>
+                    )}
+                    {doctorData.consultationMode && (
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Consultation Mode
+                        </p>
+                        <div className="mt-1">
+                          <Badge variant="royal">{doctorData.consultationMode}</Badge>
+                        </div>
+                      </div>
+                    )}
+                    {doctorData.hospitalClinicName && (
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Hospital / Clinic
+                        </p>
+                        <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-navy-900">
+                          <Building2 className="h-4 w-4 text-royal-600" />
+                          {doctorData.hospitalClinicName}
+                        </p>
+                      </div>
+                    )}
+                    {doctorData.currentDesignation && (
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Designation
+                        </p>
+                        <p className="mt-1 text-sm text-navy-900">
+                          {doctorData.currentDesignation}
+                        </p>
+                      </div>
+                    )}
+                    {(doctorData.practiceAddress || doctorData.practiceCity) && (
+                      <div className="sm:col-span-2">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Practice Location
+                        </p>
+                        <p className="mt-1 text-sm text-navy-900">
+                          {[doctorData.practiceAddress, doctorData.practiceCity, profile.state, profile.country]
+                            .filter(Boolean)
+                            .join(", ")}
+                        </p>
+                      </div>
+                    )}
+                    {doctorData.languages.length > 0 && (
+                      <div className="sm:col-span-2">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Languages Spoken
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {doctorData.languages.map((lang) => (
+                            <Badge key={lang} variant="neutral">
+                              {lang}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {doctorData.achievements && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 font-serif text-xl">
+                        <Award className="h-5 w-5 text-gold-600" />
+                        Achievements &amp; Contributions
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="whitespace-pre-line text-justify text-sm leading-relaxed text-slate-700">
+                        {doctorData.achievements}
+                      </p>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {doctorData.publications.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 font-serif text-xl">
+                        <BookOpen className="h-5 w-5 text-royal-600" />
+                        Books &amp; Publications
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2.5">
+                      {doctorData.publications.map((pub, idx) => (
+                        <div
+                          key={`${pub.name}-${idx}`}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm"
+                        >
+                          <span className="font-medium text-navy-900">{pub.name}</span>
+                          {pub.link && (
+                            <a
+                              href={pub.link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-royal-600 hover:underline"
+                            >
+                              View Publication <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </CardContent>
+                  </Card>
+                )}
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 font-serif text-xl">
+                      <Handshake className="h-5 w-5 text-royal-600" />
+                      Collaboration Availability
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2.5 text-sm">
+                    <p className="font-medium text-navy-900">
+                      {doctorData.availableForCollaboration
+                        ? "Available for professional medical collaborations"
+                        : "Currently not accepting new collaboration requests"}
+                    </p>
+                    {doctorData.availableForCollaboration && doctorData.collaborationTypes.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {doctorData.collaborationTypes.map((cType) => (
+                          <Badge key={cType} variant="royal">
+                            {cType}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </>
+            ) : (
+              publicFields.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="font-serif text-xl">
+                      {category?.singular_name || "Profile"} Specifications
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid gap-5 sm:grid-cols-2">
+                    {publicFields.map((item) => {
+                      const isArray = Array.isArray(item.value_json);
+                      return (
+                        <div
+                          key={item.id}
+                          className={
+                            item.field?.field_type === "textarea"
+                              ? "sm:col-span-2"
+                              : ""
+                          }
+                        >
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            {item.field?.label}
+                          </p>
+                          {isArray ? (
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {(item.value_json as string[]).map((tag) => (
+                                <Badge key={tag} variant="neutral">
+                                  {tag}
+                                </Badge>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="mt-1 whitespace-pre-line text-sm text-navy-900">
+                              {item.value_text}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </CardContent>
+                </Card>
+              )
             )}
 
             {/* Modular Sections */}

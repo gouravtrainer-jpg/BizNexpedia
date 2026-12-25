@@ -323,7 +323,7 @@ describe("Public Services, Contact, Account Settings & Register Redirect", () =>
       delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
       const overview = await getPlatformPricingOverview();
-      expect(overview.directoryPlans.length).toBe(5);
+      expect(overview.directoryPlans.length).toBe(6);
       expect(overview.authorPlan.author_plan_amount_paise).toBeGreaterThan(0);
     });
   });

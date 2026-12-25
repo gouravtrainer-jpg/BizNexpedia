@@ -34,9 +34,17 @@ export function PublicProfileCard({ profile }: { profile: PublicProfileSummary }
           <MemberAvatar
             src={profile.logo_url}
             name={profile.display_name}
-            accountType={profile.category?.slug === "individual" ? "individual" : "business"}
+            accountType={
+              profile.category?.slug === "individual" || profile.category?.slug === "doctor"
+                ? "individual"
+                : "business"
+            }
             size="lg"
-            shape={profile.category?.slug === "individual" ? "circle" : "rounded"}
+            shape={
+              profile.category?.slug === "individual" || profile.category?.slug === "doctor"
+                ? "circle"
+                : "rounded"
+            }
             className="bg-white shadow-sm"
           />
           {profile.verification_status === "verified" && (

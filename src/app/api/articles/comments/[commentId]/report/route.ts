@@ -44,6 +44,36 @@ export async function POST(
   }
 
   const db = await getReportDb();
+
+  const { data: commentRow } = await db
+    .from("article_comments")
+    .select("id, user_id, status, is_deleted, article:articles(publication_status, deleted_at)")
+    .eq("id", commentId)
+    .maybeSingle();
+
+  const articleMeta = commentRow
+    ? Array.isArray(commentRow.article)
+      ? commentRow.article[0]
+      : commentRow.article
+    : null;
+
+  if (
+    !commentRow ||
+    commentRow.is_deleted ||
+    commentRow.status !== "approved" ||
+    (articleMeta as { publication_status?: string; deleted_at?: string | null } | null)?.publication_status !== "published" ||
+    Boolean((articleMeta as { deleted_at?: string | null } | null)?.deleted_at)
+  ) {
+    return NextResponse.json({ error: "Comment not found." }, { status: 404 });
+  }
+
+  if (commentRow.user_id === ctx.userId) {
+    return NextResponse.json(
+      { error: "You cannot report your own comment." },
+      { status: 400 }
+    );
+  }
+
   const { error } = await db.from("article_comment_reports").insert({
     comment_id: commentId,
     reporter_user_id: ctx.userId,

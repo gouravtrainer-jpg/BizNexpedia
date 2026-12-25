@@ -71,6 +71,20 @@ export const DEFAULT_CATEGORIES: Omit<Category, "id">[] = [
     sort_order: 5,
     is_active: true,
   },
+  {
+    slug: "doctor",
+    name: "Doctors & Medical Professionals",
+    singular_name: "Doctor / Medical Professional",
+    description:
+      "Licensed physicians, surgeons, dentists, AYUSH practitioners, and medical specialists across India.",
+    icon: "Stethoscope",
+    id_prefix: "DOC",
+    is_paid_required: false,
+    default_plan_amount_paise: 0,
+    validity_days: 365,
+    sort_order: 6,
+    is_active: true,
+  },
 ];
 
 export const SEARCH_SUGGESTIONS = [

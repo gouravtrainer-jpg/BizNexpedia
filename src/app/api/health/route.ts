@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
 import {
   getConfiguredPaymentMode,
   hasRazorpayWebhookSecret,
@@ -9,18 +10,59 @@ import { isSupabaseConfigured } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const databaseConfigured = isSupabaseConfigured();
+  const emailConfigured = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+  const cronConfigured = Boolean(
+    process.env.CRON_SECRET && process.env.CRON_SECRET.length >= 16
+  );
+
+  let databaseReachable: boolean | null = null;
+  if (
+    databaseConfigured &&
+    process.env.NODE_ENV !== "test" &&
+    process.env.VITEST !== "true"
+  ) {
+    try {
+      const supabase = await createClient();
+      const probe = supabase
+        .from("categories")
+        .select("id", { count: "exact", head: true })
+        .limit(1);
+      const timeout = new Promise<{ error: { message: string } }>((resolve) =>
+        setTimeout(() => resolve({ error: { message: "timeout" } }), 2500)
+      );
+      const res = await Promise.race([probe, timeout]);
+      databaseReachable = !res.error;
+    } catch {
+      databaseReachable = false;
+    }
+  }
+
+  const isHealthy = databaseReachable !== false;
+
   return NextResponse.json(
     {
-      ok: true,
+      ok: isHealthy,
+      status: isHealthy ? "healthy" : "degraded",
       service: "biznexpedia",
+      version: process.env.npm_package_version || "0.1.0",
       paymentMode: getConfiguredPaymentMode(),
       razorpayConfigured: isRazorpayConfigured(),
       webhookConfigured: hasRazorpayWebhookSecret(),
-      databaseConfigured: isSupabaseConfigured(),
+      databaseConfigured,
+      databaseReachable,
+      emailConfigured,
+      cronConfigured,
+      rateLimitBackend:
+        process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+          ? "upstash_redis"
+          : databaseConfigured
+          ? "supabase_postgres"
+          : "memory_fallback",
       timestamp: new Date().toISOString(),
     },
     {
-      status: 200,
+      status: isHealthy ? 200 : 503,
       headers: {
         "Cache-Control": "no-store, max-age=0",
       },

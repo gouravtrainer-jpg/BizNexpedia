@@ -5,6 +5,7 @@ import { getCurrentUserContext } from "@/lib/auth/rbac";
 import { logAuditEvent } from "@/lib/security/audit";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { profileUpsertSchema } from "@/lib/validation/schemas";
+import { normalizeDoctorFieldValues } from "@/lib/profiles/doctor";
 import {
   buildLiveProfileSnapshot,
   getActiveProfileEditRequest,
@@ -106,7 +107,7 @@ export async function PATCH(
   const admin = await getProfilesDbClient();
   const { data: existing } = await admin
     .from("profiles")
-    .select("*")
+    .select("*, category:categories(slug)")
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
@@ -159,7 +160,30 @@ export async function PATCH(
     );
   }
 
-  const input = parsed.data;
+  let input = parsed.data;
+  const existingCat = Array.isArray(existing.category)
+    ? existing.category[0]
+    : existing.category;
+  const existingCatSlug = (existingCat as { slug?: string } | null)?.slug;
+
+  if (existingCatSlug === "doctor") {
+    const normalizedDoctor = normalizeDoctorFieldValues(input.fieldValues ?? {});
+    if (normalizedDoctor.error) {
+      return NextResponse.json(
+        { error: normalizedDoctor.error },
+        { status: 400 }
+      );
+    }
+    const spec =
+      typeof normalizedDoctor.fieldValues.specialization === "string"
+        ? normalizedDoctor.fieldValues.specialization
+        : "";
+    input = {
+      ...input,
+      primaryIndustryOrRole: input.primaryIndustryOrRole.trim() || spec,
+      fieldValues: normalizedDoctor.fieldValues,
+    };
+  }
 
   // When editing an approved profile after Admin authorization, stage updates safely without mutating the live public profile!
   if (authorizedEditRequest) {
