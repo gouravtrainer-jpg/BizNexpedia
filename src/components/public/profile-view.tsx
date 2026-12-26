@@ -1095,6 +1095,10 @@ export function PublicProfileView({
             profileId={profile.id}
             profileSlug={profile.slug}
             profileName={profile.display_name}
+            profileCategoryLabel={category?.singular_name || category?.name}
+            profileRole={profile.primary_industry_or_role || profile.tagline}
+            profileLocation={[profile.city, profile.state, profile.country].filter(Boolean).join(", ")}
+            profileOverview={profile.overview || profile.description}
             isAuthenticated={profileReviews.isAuthenticated}
             isOwnProfile={profileReviews.isOwnProfile}
             canSubmitPaidReview={profileReviews.canSubmitPaidReview}

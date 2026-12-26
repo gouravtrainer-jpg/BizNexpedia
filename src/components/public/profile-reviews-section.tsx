@@ -14,6 +14,10 @@ interface ProfileReviewsSectionProps {
   profileId: string;
   profileSlug: string;
   profileName: string;
+  profileCategoryLabel?: string;
+  profileRole?: string;
+  profileLocation?: string;
+  profileOverview?: string;
   isAuthenticated: boolean;
   isOwnProfile: boolean;
   canSubmitPaidReview: boolean;
@@ -25,6 +29,10 @@ export function ProfileReviewsSection({
   profileId,
   profileSlug,
   profileName,
+  profileCategoryLabel,
+  profileRole,
+  profileLocation,
+  profileOverview,
   isAuthenticated,
   isOwnProfile,
   canSubmitPaidReview,
@@ -112,6 +120,30 @@ export function ProfileReviewsSection({
         </CardHeader>
 
         <CardContent className="space-y-5">
+          {(profileCategoryLabel || profileRole || profileLocation || profileOverview) && (
+            <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3.5 text-xs text-slate-700">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-navy-900">About {profileName}</span>
+                {profileCategoryLabel && (
+                  <Badge variant="outline" className="bg-white text-[11px] text-navy-800">
+                    {profileCategoryLabel}
+                  </Badge>
+                )}
+                {profileRole && (
+                  <span className="font-medium text-royal-700">· {profileRole}</span>
+                )}
+                {profileLocation && (
+                  <span className="text-slate-500">· {profileLocation}</span>
+                )}
+              </div>
+              {profileOverview && (
+                <p className="mt-1.5 line-clamp-3 leading-relaxed text-slate-600">
+                  {profileOverview}
+                </p>
+              )}
+            </div>
+          )}
+
           {!isAuthenticated ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
               <span className="inline-flex items-center gap-2">

@@ -64,6 +64,7 @@ vi.mock("next/link", () => ({
 import { POST as articleRatingPost } from "@/app/api/articles/[slug]/rating/route";
 import { POST as profileReviewPost } from "@/app/api/profiles/[id]/reviews/route";
 import { POST as adminProfileReviewPost } from "@/app/api/admin/profiles/reviews/[reviewId]/route";
+import { PublicProfileCard } from "@/components/public/profile-card";
 import { ProfileReviewsSection } from "@/components/public/profile-reviews-section";
 import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitlements";
 
@@ -502,12 +503,50 @@ describe("Paid-Plan Reviews — Article Fix & Profile Review Feature", () => {
     expect(modUpdates[0]?.moderated_by).toBe(ADMIN_UUID);
   });
 
-  it("renders paid-only profile review gate properly for guests, free accounts, and paid accounts", () => {
+  it("renders paid-only profile review gate properly for guests, free accounts, and paid accounts, plus ProfileCard Review link", () => {
+    const cardHtml = renderToStaticMarkup(
+      React.createElement(PublicProfileCard, {
+        profile: {
+          id: PROFILE_UUID,
+          biznex_id: "BNP-IND-2026-001011",
+          slug: "demo-profile",
+          category_id: "cat-1",
+          display_name: "Demo Trainer",
+          tagline: "Executive Coach",
+          overview: "Helps professionals master communication.",
+          primary_industry_or_role: "Trainer",
+          city: "Pune",
+          state: "Maharashtra",
+          country: "India",
+          logo_url: "",
+          cover_url: "",
+          verification_status: "not_requested",
+          is_featured: false,
+          published_at: "2026-12-27T01:00:00.000Z",
+          view_count: 10,
+          category: {
+            id: "cat-1",
+            slug: "individual",
+            name: "Individuals",
+            singular_name: "Individual",
+            icon: "UserCheck",
+            id_prefix: "IND",
+          },
+        },
+      })
+    );
+    expect(cardHtml).toContain("/profiles/demo-profile#reviews");
+    expect(cardHtml).toContain("Review");
+
     const paidHtml = renderToStaticMarkup(
       React.createElement(ProfileReviewsSection, {
         profileId: PROFILE_UUID,
         profileSlug: "demo-profile",
         profileName: "Demo Trainer",
+        profileCategoryLabel: "Individual",
+        profileRole: "Trainer",
+        profileLocation: "Pune, Maharashtra, India",
+        profileOverview: "Helps professionals master communication.",
         isAuthenticated: true,
         isOwnProfile: false,
         canSubmitPaidReview: true,
@@ -525,6 +564,8 @@ describe("Paid-Plan Reviews — Article Fix & Profile Review Feature", () => {
         ],
       })
     );
+    expect(paidHtml).toContain("About Demo Trainer");
+    expect(paidHtml).toContain("Helps professionals master communication.");
     expect(paidHtml).toContain("Write a Profile Review");
     expect(paidHtml).toContain("Submit Profile Review");
     expect(paidHtml).toContain("Outstanding mentor");

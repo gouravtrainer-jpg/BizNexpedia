@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BadgeCheck, MapPin, ArrowUpRight } from "lucide-react";
+import { BadgeCheck, MapPin, ArrowUpRight, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { MemberAvatar } from "@/components/shared/member-avatar";
@@ -74,17 +74,26 @@ export function PublicProfileCard({ profile }: { profile: PublicProfileSummary }
           </p>
         </div>
 
-        <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+        <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
           <span className="inline-flex items-center gap-1 truncate">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
             {[profile.city, profile.state].filter(Boolean).join(", ") || "India"}
           </span>
-          <Link
-            href={`/profiles/${profile.slug}`}
-            className="inline-flex items-center gap-1 font-semibold text-navy-800 hover:text-royal-600"
-          >
-            View <ArrowUpRight className="h-3.5 w-3.5" />
-          </Link>
+          <div className="flex shrink-0 items-center gap-3">
+            <Link
+              href={`/profiles/${profile.slug}#reviews`}
+              className="inline-flex items-center gap-1 font-medium text-amber-700 hover:text-royal-600"
+              title="Paid members can review this profile"
+            >
+              <Star className="h-3.5 w-3.5 text-gold-500" /> Review
+            </Link>
+            <Link
+              href={`/profiles/${profile.slug}`}
+              className="inline-flex items-center gap-1 font-semibold text-navy-800 hover:text-royal-600"
+            >
+              View <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
       </CardContent>
     </Card>
