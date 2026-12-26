@@ -1,80 +1,82 @@
 # BizNexpedia — Bug Fix Log
 
+- **Updated:** 2026-12-27
+- **Latest Verification:** `npm run typecheck`, `npm run lint`, `npm test` (`28` files, `136/136` tests passed), `npm run build` (`45/45` pages), `next start -p 3107` (`Ready in 2.4s`)
+
 ---
 
-### BUG-01 — `PATCH /api/account` & `AccountSettingsForm` HTTP 500 & `account_type` Privilege Escalation
+### BUG-01 — `PATCH /api/account` & `AccountSettingsForm` HTTP 500 & `account_type` Privilege Escalation (`FIXED — Live in b29fc9f`)
 - **Severity:** High
-- **Reproduction Steps:**
-  1. Sign in as any `individual` contributor and visit `/dashboard/settings`.
-  2. Click **Save Account Details** (or send `PATCH /api/account` with `accountType: "business"`).
-  3. `PATCH /api/account` attempted `supabase.from("user_profiles").update({ ..., account_type })` with the authenticated user session, hitting Postgres `42501` (`permission denied`) because `account_type` is excluded from `GRANT UPDATE` and returning HTTP `500` (while also calling `supabase.auth.updateUser({ data: { account_type } })`).
-- **Root Cause:** `AccountSettingsForm` exposed an editable `<select id="acct-type">` and `PATCH /api/account` included `account_type` in an `authenticated`-scoped `UPDATE` while only catching error code `42703`, not `42501`.
-- **Files Changed:**
-  - `src/app/api/account/route.ts`
-  - `src/components/forms/account-settings-form.tsx`
-- **Fix Implemented:** Blocked non-admin `account_type` changes with HTTP `403`, omitted `account_type` from user-session `user_profiles.update()` and `auth.updateUser()`, routed admin self-updates via `createAdminClient()`, and rendered Account Type as read-only in `AccountSettingsForm`.
+- **Root Cause:** `AccountSettingsForm` exposed an editable `<select id="acct-type">` and `PATCH /api/account` included `account_type` in an `authenticated`-scoped `UPDATE` while only catching Postgres `42703`, failing on `42501` and permitting `user_metadata.account_type` mutation.
+- **Files Changed:** [src/app/api/account/route.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/app/api/account/route.ts), [src/components/forms/account-settings-form.tsx](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/components/forms/account-settings-form.tsx)
+- **Fix Implemented:** Reject non-admin `account_type` changes (`403`), omit `account_type` from user-session `user_profiles.update()` and `auth.updateUser()`, and render Account Type as read-only in `AccountSettingsForm`.
 - **Regression Test:** `tests/stabilization-regression.test.ts` (`BUG-01`).
 
 ---
 
-### BUG-02 — `POST /api/auth/signout` Proxy / `0.0.0.0` Origin Redirect
+### BUG-02 — `POST /api/auth/signout` Proxy / `0.0.0.0` Origin Redirect (`FIXED — Live in b29fc9f`)
 - **Severity:** High
-- **Reproduction Steps:**
-  1. Deploy behind Hostinger Node.js reverse proxy where `request.url` is `http://0.0.0.0:3000/api/auth/signout` with `x-forwarded-host: biznexpedia.com`.
-  2. Submit `POST /api/auth/signout`.
-  3. Location header resolved to `http://0.0.0.0:3000/auth/login` instead of `https://biznexpedia.com/auth/login`.
-- **Root Cause:** `signout/route.ts` used `new URL(request.url).origin` directly instead of the trusted `resolveCallbackOrigin` logic used in `/auth/callback`.
-- **Files Changed:**
-  - `src/lib/auth/oauth.ts`
-  - `src/app/auth/callback/route.ts`
-  - `src/app/api/auth/signout/route.ts`
-  - `src/app/api/auth/register/route.ts`
-  - `src/app/api/auth/forgot-password/route.ts`
-- **Fix Implemented:** Extracted `resolveSafeAppOrigin(request)` into `src/lib/auth/oauth.ts` (validating `x-forwarded-host` against an allowlist and falling back safely to `NEXT_PUBLIC_APP_URL` / `https://biznexpedia.com`) and applied it across all auth redirect routes.
+- **Root Cause:** `signout/route.ts` used raw `new URL(request.url).origin`, redirecting to `http://0.0.0.0:3000/auth/login` behind reverse proxies.
+- **Files Changed:** [src/lib/auth/oauth.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/lib/auth/oauth.ts), [src/app/auth/callback/route.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/app/auth/callback/route.ts), [src/app/api/auth/signout/route.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/app/api/auth/signout/route.ts), [src/app/api/auth/register/route.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/app/api/auth/register/route.ts), [src/app/api/auth/forgot-password/route.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/app/api/auth/forgot-password/route.ts)
+- **Fix Implemented:** Centralized `resolveSafeAppOrigin(request)` in `src/lib/auth/oauth.ts` (allowlisted `x-forwarded-host` + safe `NEXT_PUBLIC_APP_URL` / `https://biznexpedia.com` fallback).
 - **Regression Test:** `tests/stabilization-regression.test.ts` (`BUG-02`) and `tests/production-readiness.test.ts`.
 
 ---
 
-### BUG-03 — Article Revision Restore Blocked Non-Approved Draft Authors
+### BUG-03 — Article Revision Restore Blocked Non-Approved Draft Authors (`FIXED — Live in b29fc9f`)
 - **Severity:** Medium-High
-- **Reproduction Steps:**
-  1. As an `Individual` or `Business` contributor without an `article_authors` row, create an article draft and save edits (generating revisions).
-  2. Call `POST /api/admin/articles/[id]/revisions/restore`.
-  3. Endpoint returned `403 Forbidden`.
-- **Root Cause:** `restore/route.ts` still gated access via legacy `canUserAuthorArticles()` instead of `getUserAccountEntitlement().canCreateArticleDraft` (introduced in `202612190004`).
-- **Files Changed:**
-  - `src/app/api/admin/articles/[id]/revisions/restore/route.ts`
-- **Fix Implemented:** Switched gate to `getUserAccountEntitlement(...).canCreateArticleDraft` while keeping strict ownership (`article.author_id === ctx.userId`) and editable-status (`draft`, `changes_requested`) enforcement.
+- **Root Cause:** `restore/route.ts` checked legacy `canUserAuthorArticles()` instead of `getUserAccountEntitlement().canCreateArticleDraft`.
+- **Files Changed:** [src/app/api/admin/articles/[id]/revisions/restore/route.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/app/api/admin/articles/%5Bid%5D/revisions/restore/route.ts)
+- **Fix Implemented:** Switched gate to `getUserAccountEntitlement(...).canCreateArticleDraft` while keeping ownership and editable-status (`draft`, `changes_requested`) guards.
 - **Regression Test:** `tests/stabilization-regression.test.ts` (`BUG-03`).
 
 ---
 
-### BUG-04 — Comment Report Endpoint Returned HTTP 500 on Nonexistent Comment ID & Allowed Self-Reports
+### BUG-04 — Comment Report Returned HTTP 500 on Missing Comment ID & Allowed Self-Reports (`FIXED — Live in b29fc9f`)
 - **Severity:** Medium
-- **Reproduction Steps:**
-  1. Send `POST /api/articles/comments/<missing-uuid>/report`.
-  2. Insert failed on PostgreSQL FK constraint `23503`, returning HTTP `500`.
-- **Root Cause:** Endpoint inserted directly into `article_comment_reports` without verifying comment existence, visibility (`approved`, `is_deleted = false`), or published parent article.
-- **Files Changed:**
-  - `src/app/api/articles/comments/[commentId]/report/route.ts`
-- **Fix Implemented:** Added pre-insert lookup verifying the comment is active/approved on a published non-deleted article (`404` otherwise) and preventing self-reports (`400`).
+- **Root Cause:** `report/route.ts` inserted into `article_comment_reports` without verifying target comment existence/status or checking commenter ownership.
+- **Files Changed:** [src/app/api/articles/comments/[commentId]/report/route.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/app/api/articles/comments/%5BcommentId%5D/report/route.ts)
+- **Fix Implemented:** Pre-insert lookup verifying approved, non-deleted comment on a published article (`404` otherwise) and blocking self-reports (`400`).
 - **Regression Test:** `tests/stabilization-regression.test.ts` (`BUG-04`).
 
 ---
 
-### BUG-05 — `/api/health` Lacked Database Reachability Probe & Readiness Metadata
+### BUG-05 — `/api/health` Lacked Live DB Probe & Integration Readiness Flags (`FIXED — Live in b29fc9f`)
 - **Severity:** Medium
-- **Reproduction Steps:**
-  1. Call `GET /api/health` when `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set but PostgreSQL is unreachable.
-  2. Endpoint previously returned `200 { ok: true, databaseConfigured: true }` without checking DB connectivity.
-- **Root Cause:** `health/route.ts` only checked env var string formatting via `isSupabaseConfigured()`.
-- **Files Changed:**
-  - `src/app/api/health/route.ts`
-- **Fix Implemented:** Added a bounded (2.5s timeout) read-only `categories` head query in non-test runtime reporting `databaseReachable` (`503` when unreachable, `200` when reachable), plus `status`, `version`, `emailConfigured`, `cronConfigured`, and `rateLimitBackend` without exposing secrets.
+- **Root Cause:** `health/route.ts` checked only env var presence via `isSupabaseConfigured()`.
+- **Files Changed:** [src/app/api/health/route.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/app/api/health/route.ts)
+- **Fix Implemented:** Added bounded read-only `categories` query (`databaseReachable`), returning `200`/`503` plus `status`, `version`, `emailConfigured`, `cronConfigured`, and `rateLimitBackend` without secret leakage.
 - **Regression Test:** `tests/stabilization-regression.test.ts` (`BUG-05`) and `tests/production-readiness.test.ts`.
 
 ---
 
-### DB-01 through DB-08 — Supabase RLS, Public RPC & Index Hardening (Pending Migration)
+### INT-01 — Doctor Form "Preview Profile" Hidden Before Initial Draft Save (`FIXED — Local Working Tree`)
+- **Severity:** Low-Medium
+- **Root Cause:** Header and Section 8 rendered `Preview Profile` only when `profileId` was already set, hiding Preview on unsaved drafts and skipping unsaved edits when `profileId` existed.
+- **Files Changed:** [src/components/forms/doctor-profile-form.tsx](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/components/forms/doctor-profile-form.tsx), [tests/doctor-profile.test.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/tests/doctor-profile.test.ts)
+- **Fix Implemented:** Added `handlePreviewProfile()` so editable Doctor forms always display **Preview Profile**, save current changes via `saveDraft({ skipRedirect: true })`, halt navigation (`if (!savedId) return;`) if validation or draft persistence fails, and navigate to `/dashboard/profiles/[id]/preview` once saved.
+- **Regression Test:** Asserted in `tests/doctor-profile.test.ts` (renders all 3 Section 8 action buttons on initial new form).
+
+---
+
+### INT-02 — `getUserAccountEntitlement()` Fallback Misclassified Metadata-Less `doctor` Owners (`FIXED — Local Working Tree`)
+- **Severity:** Low-Medium
+- **Root Cause:** Fallback check `ownedSlugs.some((s) => s && s !== "individual")` classified Doctor-only owners lacking `account_type` metadata as `"business"` instead of `"individual"`, diverging from `inferAccountTypeFromCategorySlug()`.
+- **Files Changed:** [src/lib/subscriptions/account-entitlements.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/lib/subscriptions/account-entitlements.ts#L494-L496), [tests/doctor-profile.test.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/tests/doctor-profile.test.ts)
+- **Fix Implemented:** Updated fallback condition to `s && s !== "individual" && s !== "doctor"`.
+- **Regression Test:** Added `"infers individual account_type fallback for Doctor-only owners when account metadata is absent"` in `tests/doctor-profile.test.ts`.
+
+---
+
+### IND-01 — Complete Individual (`IND`) Profile Enhancement (`IMPLEMENTED — Local Working Tree + Pending Migration`)
+- **Severity:** Feature Enhancement / Integration
+- **Scope:** Implemented all 8 sections specified in `BizNexPedia_Individual_Profile_Enhancement-1.docx` without altering `BIZ`, `BRD`, `ORG`, `INS`, or `DOC`, keeping Trainer/Teacher separate from Doctor, and preserving all 6 existing `IND` fields (`current_role_title`, `affiliated_organisation`, `expertise_areas`, `education_summary`, `languages_known`, `notable_achievements`).
+- **Files Changed / Added:** [src/types/database.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/types/database.ts), [src/lib/profiles/individual.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/lib/profiles/individual.ts), [src/components/forms/individual-profile-form.tsx](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/components/forms/individual-profile-form.tsx), [src/components/forms/dynamic-profile-editor.tsx](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/components/forms/dynamic-profile-editor.tsx), [src/app/api/profiles/route.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/app/api/profiles/route.ts), [src/app/api/profiles/[id]/route.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/app/api/profiles/%5Bid%5D/route.ts), [src/app/api/profiles/[id]/submit/route.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/app/api/profiles/%5Bid%5D/submit/route.ts), [src/components/public/profile-view.tsx](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/components/public/profile-view.tsx), [src/app/(admin)/admin/profiles/[id]/page.tsx](file:///c:/Users/vaibh/Downloads/BizNexPedia/src/app/(admin)/admin/profiles/%5Bid%5D/page.tsx), [supabase/migrations/202612270001_individual_profile_enhancement.sql](file:///c:/Users/vaibh/Downloads/BizNexPedia/supabase/migrations/202612270001_individual_profile_enhancement.sql), [supabase/seed.sql](file:///c:/Users/vaibh/Downloads/BizNexPedia/supabase/seed.sql), [tests/individual-profile.test.ts](file:///c:/Users/vaibh/Downloads/BizNexPedia/tests/individual-profile.test.ts).
+- **Regression Test:** `6/6` tests passing in `tests/individual-profile.test.ts` (covers all 8 sections, preview save-before-navigation contract, private `is_public = false` filtering, Admin moderation `403`/`200` approve & `correction_notes`, and legacy IND/BIZ preservation).
+
+---
+
+### DB-01 through DB-08 — Supabase RLS, Public RPC & Index Hardening (`FIXED — Applied on kgqkvetdhtvlkvktdind`)
 - **Severity:** High / Medium
-- **Summary:** Prepared forward-only migration [202612250002_security_remediation.sql](file:///c:/Users/vaibh/Downloads/BizNexPedia/supabase/migrations/202612250002_security_remediation.sql) (plus two fallback refinements for `articles.author_profile_id` and post-archive `article-media` cleanup) and verification suite [20261225_SECURITY_REMEDIATION_VERIFICATION.sql](file:///c:/Users/vaibh/Downloads/BizNexPedia/docs/20261225_SECURITY_REMEDIATION_VERIFICATION.sql). **Not applied to production yet.**
+- **Migration Applied:** [202612250002_security_remediation.sql](file:///c:/Users/vaibh/Downloads/BizNexPedia/supabase/migrations/202612250002_security_remediation.sql) (`20261225192059`) alongside [202612250001_doctor_profile_category.sql](file:///c:/Users/vaibh/Downloads/BizNexPedia/supabase/migrations/202612250001_doctor_profile_category.sql) (`20261225192010`).
+- **Verified Post-Apply:** `rls_auto_enable()` revoked (`false`), 13 public read RPCs remain accessible, `0` multi-permissive `SELECT` policies remain, and all `24` FK covering indexes exist.

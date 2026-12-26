@@ -1,69 +1,37 @@
-# BizNexpedia — Production Deployment Guide (Controlled Release)
+# BizNexpedia — Production Deployment & Operations Guide
 
 - **Website:** `https://biznexpedia.com`
 - **GitHub:** `https://github.com/gouravtrainer-jpg/BizNexpedia.git` (`main`)
-- **Supabase:** `Nexpediawebsite` (`kgqkvetdhtvlkvktdind`, `ap-south-1`, PostgreSQL `17.12`)
-- **Hosting:** Hostinger Managed Node.js (Node.js `22+`)
-
-> [!IMPORTANT]
-> **Database migrations MUST be applied BEFORE (or simultaneously with) deploying the updated Next.js build** so the `doctor` category and hardened RLS policies exist before users submit Doctor profiles.
+- **Supabase:** `Nexpediawebsite` (`kgqkvetdhtvlkvktdind`, `ap-south-1`, PostgreSQL `17.12.0.002`)
+- **Hosting:** Hostinger Managed Node.js (`engines.node >= 22.0.0`)
 
 ---
 
-## Step 1 — Confirm Production Backup & Pre-Flight Checks
-1. In **Supabase Dashboard → `kgqkvetdhtvlkvktdind` → Database → Backups**, verify a fresh point-in-time / daily snapshot exists before applying DDL.
-2. Confirm local validation passes:
-   - `npm run typecheck` (`0` errors)
-   - `npm run lint` (`0` warnings/errors)
-   - `npm test` (`27` files, `129/129` tests)
-   - `npm run build` (`45/45` static pages)
+## Current Deployment Status
+1. **Supabase Production (`kgqkvetdhtvlkvktdind`):** All **`15/15`** migrations applied and verified (`20261216233556_initial_schema` through `20261226203207_202612270001_individual_profile_enhancement`), preserving `IND` (`27` fields), `BIZ` (`6`), `BRD` (`5`), `ORG` (`5`), `INS` (`5`), and `DOC` (`15`), `43/43` RLS tables, and `get_public_profiles()`.
+2. **GitHub `origin/main` & Release Sync:** Syncing verified `INT-01`, `INT-02`, Individual Profile Enhancement (`IND-01`), `202612270001_individual_profile_enhancement.sql`, `tests/individual-profile.test.ts` (`28` files / `136` tests green), and release docs via `git commit` + `git push origin main`.
+3. **Hostinger Node.js:** Serves `https://biznexpedia.com` (`GET /api/health` returns `200`, `databaseReachable: true`, `paymentMode: "manual"`, `emailConfigured: true`, `cronConfigured: true`). Rebuild/redeploy on Hostinger after `origin/main` push completes.
 
-## Step 2 — Commit & Push Release to GitHub (`main`)
-Stage and commit all verified changes on `main` (never commit `.env`, `.env.local`, or `.env.production`):
-1. Doctor profile feature (`src/`, `supabase/migrations/202612250001_doctor_profile_category.sql`, `supabase/seed.sql`, `tests/doctor-profile.test.ts`)
-2. Stabilization bug fixes & regression tests (`BUG-01` through `BUG-05`, `tests/stabilization-regression.test.ts`)
-3. Security remediation migration (`supabase/migrations/202612250002_security_remediation.sql`) and verification script (`docs/20261225_SECURITY_REMEDIATION_VERIFICATION.sql`)
-4. Release documentation (`docs/*.md`)
+---
 
-Push to `origin/main` and confirm `HEAD == origin/main`.
+## Remaining Post-Push Steps
 
-## Step 3 — Apply Pending Supabase Migrations (In Exact Order)
-Apply forward-only migrations to `kgqkvetdhtvlkvktdind` (never drop tables or truncate data):
-1. **[supabase/migrations/202612250001_doctor_profile_category.sql](file:///c:/Users/vaibh/Downloads/BizNexPedia/supabase/migrations/202612250001_doctor_profile_category.sql)**
-   - Adds the `doctor` category (`DOC` prefix, free base listing), seeds 15 Doctor fields (keeping registration number/council & declaration `is_public = FALSE`), and updates `get_public_profiles()`.
-2. **[supabase/migrations/202612250002_security_remediation.sql](file:///c:/Users/vaibh/Downloads/BizNexPedia/supabase/migrations/202612250002_security_remediation.sql)**
-   - Revokes `EXECUTE` on `public.rls_auto_enable()`, masks `user_id` in public article engagement RPCs, hardens `article_reviews`/`article_comments`/`articles`/`user_profiles`/`profiles`/`storage.objects` RLS, consolidates 12 duplicate `SELECT` policy sets, and adds 24 covering FK indexes.
+### Step 1 — Hostinger Build & Deploy on `main`
 
-## Step 4 — Verify Database State Post-Migration
-1. Run Section A (read-only metadata & ACL checks) and Section B (`BEGIN ... ROLLBACK` role-simulated tests) from [docs/20261225_SECURITY_REMEDIATION_VERIFICATION.sql](file:///c:/Users/vaibh/Downloads/BizNexPedia/docs/20261225_SECURITY_REMEDIATION_VERIFICATION.sql).
-2. Re-run Supabase Advisors (`get_issues`) and verify:
-   - `public.rls_auto_enable()` is cleared from `0028` / `0029`.
-   - `0006` (`multiple_permissive_policies`) has `0` findings.
-   - `0001` (`unindexed_foreign_keys`) has `0` findings.
-   - `public.categories` has `6` active rows (`IND`, `BIZ`, `BRD`, `ORG`, `INS`, `DOC`).
+Push to `origin/main` cleanly (no force-push).
 
-## Step 5 — Configure Supabase Auth & Hostinger Environment
-1. **Supabase Dashboard → Authentication:**
-   - Set **Site URL** to `https://biznexpedia.com`.
-   - Ensure **Redirect URLs** includes `https://biznexpedia.com/auth/callback`.
-   - Verify **Google OAuth** provider credentials and callback `https://kgqkvetdhtvlkvktdind.supabase.co/auth/v1/callback`.
-   - Enable **Leaked Password Protection** (HaveIBeenPwned) and strong password requirements (`>= 8` chars, mixed character classes).
-2. **Hostinger Managed Node.js Environment Variables:**
-   - Verify all variables from [docs/ENVIRONMENT_CONFIGURATION.md](file:///c:/Users/vaibh/Downloads/BizNexPedia/docs/ENVIRONMENT_CONFIGURATION.md) (`NEXT_PUBLIC_APP_URL=https://biznexpedia.com`, Supabase keys, `PAYMENT_MODE`, `CRON_SECRET`, optional Resend & Razorpay `NEXT_PUBLIC_RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET`).
-3. **Hostinger Cron:**
-   - Confirm daily scheduled call to `https://biznexpedia.com/api/cron/subscriptions` with `Authorization: Bearer <CRON_SECRET>`.
+### Step 2 — Hostinger Re-Deploy & Log Inspection
+1. Deploy updated `main` via Hostinger Managed Node.js workflow while preserving all existing environment variables ([ENVIRONMENT_CONFIGURATION.md](file:///c:/Users/vaibh/Downloads/BizNexPedia/docs/ENVIRONMENT_CONFIGURATION.md)).
+2. Keep `PAYMENT_MODE=manual` until Razorpay keys (`NEXT_PUBLIC_RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`) are configured and tested.
+3. Inspect Hostinger runtime logs and verify scheduled cron hits `GET https://biznexpedia.com/api/cron/subscriptions` with `Authorization: Bearer <CRON_SECRET>`.
 
-## Step 6 — Deploy to Hostinger & Run Live Smoke Tests
-1. Trigger Hostinger Node.js build/deploy from `main` (`npm install`, `npm run build`, `npm run start`).
-2. Verify `GET https://biznexpedia.com/api/health` returns `200` with `"ok": true, "databaseReachable": true`.
-3. Run live smoke tests on `https://biznexpedia.com`:
-   - Homepage, `/explore`, `/articles`, `/categories/doctor`, `/robots.txt`, `/sitemap.xml`
-   - Email/password login + Google OAuth login (confirming redirect lands on `https://biznexpedia.com/dashboard` or `/admin`, never `localhost`)
-   - Logout (`POST /api/auth/signout` lands on `https://biznexpedia.com/auth/login`)
-   - Account settings save (`PATCH /api/account`)
-   - Doctor profile creation/submission + admin review panel (confirming medical registration fields remain hidden on public `/profiles/[slug]`)
-   - Manual payment request + proof upload + admin review (and Razorpay test mode if switched to `PAYMENT_MODE=razorpay`)
+### Step 3 — Supabase Dashboard Auth & Backup Settings (Manual)
+1. **Authentication → Password Security:** Enable **Leaked Password Protection** (`HaveIBeenPwned`) and enforce strong minimum password requirements (`>= 8` chars).
+2. **Authentication → URL Configuration:** Confirm **Site URL** = `https://biznexpedia.com` and **Redirect URLs** includes `https://biznexpedia.com/auth/callback` (and Google provider callback `https://kgqkvetdhtvlkvktdind.supabase.co/auth/v1/callback`).
+3. **Database Backups:** Since Supabase Free plan displays `LAST BACKUP: No backups`, schedule regular manual `pg_dump` exports prior to future schema work.
 
-## Recovery / Rollback Notes
-- **App rollback:** Re-deploy previous commit `fd6e31d` on Hostinger if a UI regression occurs.
-- **Database safety:** Both `202612250001` and `202612250002` are strictly additive / policy-hardening migrations with zero destructive `DROP TABLE` or `DELETE` statements. If any policy needs adjustment, apply a targeted forward-only `DROP POLICY` / `CREATE POLICY` migration rather than resetting or rolling back production data.
+### Step 4 — Live Authenticated QA Smoke Pass (Dedicated Test Account)
+Using a dedicated test account (never real customer records or live transactions), test:
+- Email/password & Google OAuth login (`https://biznexpedia.com/dashboard` / `/admin`, never `localhost`)
+- Doctor 8-section form, **Preview Profile**, draft/edit, photo upload, submission, Admin review/approval, separate verification status, and public `Physician` / `/categories/doctor` rendering
+- Existing `IND`/`BIZ`/`BRD`/`ORG`/`INS` profiles, Articles, and Manual Payment proof upload

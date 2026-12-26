@@ -488,7 +488,7 @@ export async function getUserAccountEntitlement(
       : (p as { category?: { slug?: string } | null }).category;
     return cat?.slug;
   });
-  if (ownedSlugs.some((s) => s && s !== "individual")) {
+  if (ownedSlugs.some((s) => s && s !== "individual" && s !== "doctor")) {
     inferredFromProfiles = "business";
   }
 

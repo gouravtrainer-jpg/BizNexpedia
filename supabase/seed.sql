@@ -119,7 +119,28 @@ BEGIN
     (v_ind, 'expertise_areas', 'Areas of Expertise', 'tags', 'e.g., FinTech, Renewable Energy, Constitutional Law', 'Comma-separated key domains or specializations.', '[]'::jsonb, TRUE, TRUE, TRUE, 'details', 3),
     (v_ind, 'education_summary', 'Education & Credentials', 'textarea', 'Degrees, alma maters, fellowships, or board certifications', NULL, '[]'::jsonb, FALSE, FALSE, TRUE, 'details', 4),
     (v_ind, 'notable_achievements', 'Notable Achievements & Awards', 'textarea', 'Major awards, patents, publications, or public milestones', NULL, '[]'::jsonb, FALSE, TRUE, TRUE, 'details', 5),
-    (v_ind, 'languages_known', 'Languages', 'tags', 'e.g., English, Hindi, Marathi', NULL, '[]'::jsonb, FALSE, FALSE, TRUE, 'details', 6)
+    (v_ind, 'languages_known', 'Languages', 'tags', 'e.g., English, Hindi, Marathi', NULL, '[]'::jsonb, FALSE, FALSE, TRUE, 'details', 6),
+    (v_ind, 'professional_category', 'Professional Category', 'select', 'Select professional category', 'Primary role classification.', '["Trainer","Teacher","Educator","Coach","Speaker","Consultant","Other"]'::jsonb, FALSE, TRUE, TRUE, 'basic_personal', 7),
+    (v_ind, 'total_experience_years', 'Total Years of Experience', 'number', 'e.g., 10', 'Total years of professional experience.', '[]'::jsonb, FALSE, FALSE, TRUE, 'basic_personal', 8),
+    (v_ind, 'employment_type', 'Employment Type', 'select', 'Select employment type', NULL, '["Full-time","Part-time","Freelance","Self-employed","Contract","Other"]'::jsonb, FALSE, TRUE, TRUE, 'basic_personal', 9),
+    (v_ind, 'working_mode', 'Working Mode', 'select', 'Select working mode', NULL, '["Online","Offline","Both"]'::jsonb, FALSE, TRUE, TRUE, 'basic_personal', 10),
+    (v_ind, 'specialization', 'Specialization', 'tags', 'e.g., Corporate Training & L&D', NULL, '[]'::jsonb, FALSE, TRUE, TRUE, 'professional_details', 11),
+    (v_ind, 'core_skills', 'Core Skills', 'tags', 'e.g., Leadership, Python', NULL, '[]'::jsonb, FALSE, TRUE, TRUE, 'professional_details', 12),
+    (v_ind, 'subjects_topics', 'Subjects / Topics', 'tags', 'e.g., Data Structures, Public Speaking', NULL, '[]'::jsonb, FALSE, TRUE, TRUE, 'professional_details', 13),
+    (v_ind, 'qualifications_list', 'Qualifications', 'tags', NULL, NULL, '[]'::jsonb, FALSE, FALSE, TRUE, 'professional_details', 14),
+    (v_ind, 'certifications_list', 'Certifications', 'tags', 'e.g., PMP, AWS Solutions Architect', NULL, '[]'::jsonb, FALSE, TRUE, TRUE, 'professional_details', 15),
+    (v_ind, 'experience_entries', 'Professional Experience', 'tags', NULL, NULL, '[]'::jsonb, FALSE, FALSE, TRUE, 'experience', 16),
+    (v_ind, 'total_workshops_conducted', 'Total Workshops Conducted', 'number', 'e.g., 120', NULL, '[]'::jsonb, FALSE, FALSE, TRUE, 'experience', 17),
+    (v_ind, 'total_participants_trained', 'Total Participants Trained', 'number', 'e.g., 5000', NULL, '[]'::jsonb, FALSE, FALSE, TRUE, 'experience', 18),
+    (v_ind, 'total_organizations_served', 'Total Organizations Served', 'number', 'e.g., 45', NULL, '[]'::jsonb, FALSE, FALSE, TRUE, 'experience', 19),
+    (v_ind, 'speaking_engagements', 'Speaking Engagements', 'tags', 'e.g., TEDx Talk 2024', NULL, '[]'::jsonb, FALSE, TRUE, TRUE, 'achievements_books', 20),
+    (v_ind, 'books_authored', 'Books Authored', 'tags', NULL, NULL, '[]'::jsonb, FALSE, FALSE, TRUE, 'achievements_books', 21),
+    (v_ind, 'services_offered', 'Services Offered', 'tags', NULL, NULL, '["Corporate Training","Academic Teaching","Workshop Facilitation","Keynote Speaking","1-on-1 Coaching & Mentoring","Curriculum Design","Leadership Advisory","Domain & Technical Consulting","Career Guidance","Other"]'::jsonb, FALSE, TRUE, TRUE, 'services', 22),
+    (v_ind, 'services_offered_other', 'Other Service Details', 'text', 'Describe custom service...', NULL, '[]'::jsonb, FALSE, FALSE, TRUE, 'services', 23),
+    (v_ind, 'available_for_collaboration', 'Available for Collaboration', 'boolean', NULL, NULL, '[]'::jsonb, FALSE, FALSE, TRUE, 'collaboration', 24),
+    (v_ind, 'collaboration_types', 'Collaboration Options', 'tags', NULL, NULL, '["Guest Lecture","Podcast","Webinar","Workshop","Corporate Training","Panel Discussion","Conference","Mentorship","Other"]'::jsonb, FALSE, FALSE, TRUE, 'collaboration', 25),
+    (v_ind, 'career_highlights', 'Career Highlights', 'textarea', 'Summarize key career milestones...', NULL, '[]'::jsonb, FALSE, TRUE, TRUE, 'encyclopedia_extra', 26),
+    (v_ind, 'projects_list', 'Projects', 'tags', NULL, NULL, '[]'::jsonb, FALSE, FALSE, TRUE, 'encyclopedia_extra', 27)
   ON CONFLICT (category_id, field_key) DO NOTHING;
 
   -- BUSINESS FIELDS

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, GitCompare, ShieldAlert, Stethoscope } from "lucide-react";
+import { ArrowLeft, GitCompare, ShieldAlert, Stethoscope, UserCheck } from "lucide-react";
 import { requireEditorialOrAdminUser } from "@/lib/auth/rbac";
 import { extractDoctorViewData } from "@/lib/profiles/doctor";
+import { extractIndividualViewData } from "@/lib/profiles/individual";
 import {
   buildLiveProfileSnapshot,
   computeProfileDiffs,
@@ -89,8 +90,15 @@ export default async function AdminProfileDetailPage({
   const cat = Array.isArray(profile.category) ? profile.category[0] : profile.category;
   const owner = Array.isArray(profile.owner) ? profile.owner[0] : profile.owner;
   const isDoctorProfile = (cat as { slug?: string } | null)?.slug === "doctor";
+  const isIndividualProfile = (cat as { slug?: string } | null)?.slug === "individual";
   const doctorReviewData = isDoctorProfile
     ? extractDoctorViewData(
+        profile as Profile,
+        ((fieldValues as Array<ProfileFieldValue & { field?: CategoryField | null }>) ?? [])
+      )
+    : null;
+  const individualReviewData = isIndividualProfile
+    ? extractIndividualViewData(
         profile as Profile,
         ((fieldValues as Array<ProfileFieldValue & { field?: CategoryField | null }>) ?? [])
       )
@@ -381,6 +389,88 @@ export default async function AdminProfileDetailPage({
               <p className="mt-1 text-slate-700">
                 Declaration accepted: <strong>{doctorReviewData.declarationAccepted ? "Yes" : "No"}</strong> ·{" "}
                 Independent Verification status: <strong className="uppercase">{profile.verification_status}</strong>
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {individualReviewData && (
+        <Card className="border-royal-200 bg-white">
+          <CardHeader className="border-b border-slate-100 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base text-navy-900">
+                  <UserCheck className="h-4 w-4 text-royal-600" />
+                  Individual Profile &amp; Credentials Review
+                </CardTitle>
+                <CardDescription>
+                  Review submitted classification, qualifications, experience entries, services, books, and projects.
+                </CardDescription>
+              </div>
+              <Badge variant="royal">Individual / IND</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="grid gap-4 pt-4 text-xs sm:grid-cols-2 lg:grid-cols-3">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">Category &amp; Role</p>
+              <p className="mt-1 text-sm font-medium text-navy-900">
+                {individualReviewData.professionalCategory || "—"} · {individualReviewData.currentRoleTitle || "—"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">Employment &amp; Mode</p>
+              <p className="mt-1 text-sm font-medium text-navy-900">
+                {individualReviewData.employmentType || "—"} · {individualReviewData.workingMode || "—"}
+                {individualReviewData.experienceYears ? ` (${individualReviewData.experienceYears} yrs)` : ""}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">Services &amp; Collaboration</p>
+              <p className="mt-1 text-navy-900">
+                Services: <strong>{individualReviewData.servicesOffered.length}</strong>{" "}
+                {individualReviewData.servicesOffered.length > 0
+                  ? `(${individualReviewData.servicesOffered.join(", ")})`
+                  : ""}
+                {" · "}Collab:{" "}
+                <strong>
+                  {individualReviewData.availableForCollaboration
+                    ? `Yes (${individualReviewData.collaborationTypes.join(", ") || "Open"})`
+                    : "No"}
+                </strong>
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">Qualifications ({individualReviewData.qualifications.length})</p>
+              <p className="mt-1 text-navy-900">
+                {individualReviewData.qualifications.length > 0
+                  ? individualReviewData.qualifications
+                      .map((q) => `${q.qualificationName}${q.completionYear ? ` (${q.completionYear})` : ""}`)
+                      .join("; ")
+                  : individualReviewData.legacyEducationSummary || "—"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">Experience ({individualReviewData.experiences.length})</p>
+              <p className="mt-1 text-navy-900">
+                {individualReviewData.experiences.length > 0
+                  ? individualReviewData.experiences
+                      .map(
+                        (e) =>
+                          `${e.designation} @ ${e.organizationName} (${e.startYear || "?"}–${
+                            e.currentlyWorking ? "Present" : e.endYear || "?"
+                          })`
+                      )
+                      .join("; ")
+                  : "—"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">Books, Projects &amp; Stats</p>
+              <p className="mt-1 text-navy-900">
+                Books: <strong>{individualReviewData.booksAuthored.length}</strong> · Projects:{" "}
+                <strong>{individualReviewData.projects.length}</strong> · Workshops:{" "}
+                <strong>{individualReviewData.workshopsConducted || "0"}</strong>
               </p>
             </div>
           </CardContent>

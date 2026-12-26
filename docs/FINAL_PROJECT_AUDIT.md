@@ -1,10 +1,10 @@
 # BizNexpedia — Final Project Audit
 
 - **Project:** BizNexpedia (`https://biznexpedia.com`)
-- **Repository:** `https://github.com/gouravtrainer-jpg/BizNexpedia.git` (`main`, `HEAD` `fd6e31da6e97650a566a239ec65a482004f6359c`)
+- **Repository:** `https://github.com/gouravtrainer-jpg/BizNexpedia.git` (`main`, remote commit `b29fc9fd6b67f5d8fdf3d9eb23da10017e48d577`)
 - **Supabase Project:** `Nexpediawebsite` (`kgqkvetdhtvlkvktdind`, `ap-south-1`, PostgreSQL `17.12.0.002`)
-- **Hosting Target:** Hostinger Managed Node.js (Next.js `15.5.31`, React `19`, TypeScript)
-- **Audit Date:** 2026-12-26
+- **Hosting Target:** Hostinger Managed Node.js (`engines.node >= 22.0.0`, Next.js `15.5.31`, React `19`, TypeScript)
+- **Audit Date:** 2026-12-27
 
 ---
 
@@ -12,53 +12,47 @@
 
 - **Frontend / App Router:** Next.js 15 App Router split into `(public)`, `(contributor)` (`/dashboard/*`), `(admin)` (`/admin/*`), `/auth/*`, and `/api/*` route handlers.
 - **Auth & RBAC:** Supabase Auth SSR cookie sessions (`@supabase/ssr`) + `middleware.ts` route gating + server-side `getCurrentUserContext()` / `requireAdminApi()` / `requireStaffApi()` checks querying `public.user_profiles` and `public.user_roles` (`contributor`, `editor`, `admin`, `super_admin`).
-- **Database & RLS:** 43 `public` tables in Supabase PostgreSQL 17 with RLS enabled on all 43 tables. Public discovery uses `SECURITY DEFINER` RPCs (`get_public_profiles`, `get_public_profile_by_slug`, `get_public_reviews`, `get_public_articles`, `get_public_article_by_slug`, `get_public_article_reviews`, `get_public_article_comments`, `get_public_author_profile`, `get_popular_article_authors`).
-- **Storage:** 3 buckets: `profile-media` (public, 5 MB), `article-media` (public, 5 MB), `verification-documents` (private, 10 MB, signed URLs only).
-- **Payments & Subscriptions:** Dual-mode (`PAYMENT_MODE=manual` or `razorpay`) supporting directory profile plans, `individual_premium_annual` (₹299/yr) / `business_premium_annual` (₹499/yr) account plans, Razorpay HMAC checkout & idempotent webhook RPCs, manual UTR/proof requests, and `/api/cron/subscriptions` expiry/scheduled-publish processing.
-- **Email & Rate Limiting:** Optional Resend HTTP API (`RESEND_API_KEY` + `EMAIL_FROM`) with graceful in-app notification fallback; distributed rate limiting via Upstash Redis (optional) → Supabase `consume_rate_limit` RPC → bounded memory fallback.
+- **Database & RLS:** 43 `public` tables in Supabase PostgreSQL 17 with RLS enabled on all 43 tables (**15/15** applied migrations through `202612250001`, `202612250002`, and `202612270001_individual_profile_enhancement` applied at version `20261226203207`, adding `21` Individual fields for `27` total IND fields). Public discovery uses `SECURITY DEFINER` RPCs (`get_public_profiles`, `get_public_profile_by_slug`, `get_public_reviews`, `get_public_articles`, `get_public_article_by_slug`, `get_public_article_reviews`, `get_public_article_comments`, `get_public_author_profile`, `get_popular_article_authors`).
+- **Storage:** 3 buckets verified live: `profile-media` (`public: true`, 5 MB), `article-media` (`public: true`, 5 MB), `verification-documents` (`public: false`, 10 MB, signed URLs only).
+- **Payments & Subscriptions:** Dual-mode (`PAYMENT_MODE=manual` active on production, or `razorpay`) supporting directory profile plans, `individual_premium_annual` (₹299/yr) / `business_premium_annual` (₹499/yr) account plans, Razorpay HMAC checkout & idempotent webhook RPCs, manual UTR/proof requests, and `/api/cron/subscriptions` expiry/scheduled-publish processing.
+- **Email & Rate Limiting:** Resend HTTP API (`emailConfigured: true` verified via `/api/health`) with graceful in-app notification fallback; distributed rate limiting via Upstash Redis (optional) → Supabase `consume_rate_limit` RPC (`supabase_postgres` active live) → bounded memory fallback.
 
 ---
 
-## 2. Existing Feature Inventory
+## 2. Prioritized Issue Register & Resolution Matrix
 
-| Module | Status | Notes |
+| ID | Severity | Status | Summary |
+|---|---|---|---|
+| `BUG-01` | **HIGH** | **FIXED (Live in `b29fc9f`)** | Blocked non-admin `account_type` tampering on `PATCH /api/account` (`403`) & read-only Account Type in `AccountSettingsForm`. |
+| `BUG-02` | **HIGH** | **FIXED (Live in `b29fc9f`)** | Closed `0.0.0.0` / proxy redirect leaks via shared `resolveSafeAppOrigin(request)` across auth routes. |
+| `DB-01`..`DB-08` | **HIGH / MEDIUM** | **FIXED (Applied on `kgqkvetdhtvlkvktdind`)** | Revoked `EXECUTE` on `public.rls_auto_enable()`, masked `user_id` in public article review/comment RPCs, hardened `articles`, `user_profiles`, `profiles`, `article_reviews`, `article_comments`, `reviews`, and `storage.objects` policies, consolidated 12 multi-permissive `SELECT` sets, and added 24 covering FK indexes (`202612250002_security_remediation`). |
+| `BUG-03` | **MEDIUM-HIGH** | **FIXED (Live in `b29fc9f`)** | Fixed article revision restore to honor `getUserAccountEntitlement().canCreateArticleDraft`. |
+| `BUG-04` | **MEDIUM** | **FIXED (Live in `b29fc9f`)** | Prevented FK `500` errors and self-reporting on `POST /api/articles/comments/[commentId]/report` (`404` / `400`). |
+| `BUG-05` | **MEDIUM** | **FIXED (Live in `b29fc9f`)** | Added live read-only DB probe (`databaseReachable`) & integration readiness metadata to `GET /api/health`. |
+| `INT-01` | **LOW-MEDIUM** | **FIXED (Local working tree)** | Always render **Preview Profile** alongside **Save Draft** & **Submit for Review** in `DoctorProfileForm`, save valid edits before previewing, and halt navigation (`if (!savedId) return`) when draft validation/save fails. |
+| `INT-02` | **LOW-MEDIUM** | **FIXED (Local working tree)** | Updated `getUserAccountEntitlement()` fallback inference to classify metadata-less `doctor`-only owners as `"individual"` consistently with `inferAccountTypeFromCategorySlug()`. |
+| `IND-01` | **FEATURE** | **IMPLEMENTED (DB Migration Applied `20261226203207`)** | Completed 8-section **Individual (`IND`)** profile enhancement (`src/lib/profiles/individual.ts`, `src/components/forms/individual-profile-form.tsx`, `PublicProfileView`, Admin review card, `DynamicProfileEditor` `facebook` link, API normalization/submit validation, and `202612270001_individual_profile_enhancement.sql` applied live on `kgqkvetdhtvlkvktdind`) while keeping `BIZ`/`BRD`/`ORG`/`INS`/`DOC` untouched. |
+| `AUTH-01` | **MEDIUM** | **BLOCKED (Manual Dashboard)** | Enable **Leaked Password Protection** (`auth_leaked_password_protection` `WARN`) and confirm Google OAuth Site/Redirect URLs in Supabase Dashboard. |
+| `DB-LINT-03` | **LOW** | **INVESTIGATED (Awaiting Approval if Desired)** | `public.user_profiles` `Users insert own profile row` policy wraps `(SELECT (auth.jwt() ->> 'email'))` instead of `((SELECT auth.jwt()) ->> 'email')` (`Lint 0003` on single-row `INSERT`). Can be optimized cleanly with zero access/regression risk; unapplied pending explicit DB approval. |
+| `QA-LIVE-01` | **MEDIUM** | **BLOCKED / NOT TESTED** | Live interactive browser / authenticated E2E tests on `https://biznexpedia.com` require enabling Chrome remote debugging or running manual QA with a dedicated test account. |
+
+---
+
+## 3. Existing Feature Verification Summary
+
+| Module | Live Production Status | Local / Automated Status |
 |---|---|---|
-| Public Discovery & Pages (`/`, `/explore`, `/categories/[slug]`, `/profiles/[slug]`, `/services`, `/pricing`, `/contact`, `/about`, `/privacy`, `/terms`, `sitemap.xml`, `robots.txt`) | **Preserved & Verified** | SSR + RPC discovery; strict security headers & CSP in `next.config.ts` |
-| 6 Profile Categories (`IND`, `BIZ`, `BRD`, `ORG`, `INS`, `DOC`) | **Preserved** | `DOC` (`doctor`) added cleanly via `202612250001` (pending prod migration) |
-| Doctor Profile Module (8-section form, validation, public view, admin panel) | **Implemented & Tested** | `medical_registration_number` & `medical_registration_council` kept `is_public = FALSE` and omitted from `PublicProfileView` |
-| Auth & Account Management (`/auth/*`, Google OAuth, `/api/account`, `/api/account/avatar`) | **Repaired & Tested** | Fixed `account_type` 500/escalation bug and proxy `0.0.0.0` signout redirect |
-| User Dashboard (`/dashboard/*`) & Staged Profile Edit Requests | **Preserved & Tested** | Post-approval edits stage safely in `profile_edit_requests` |
-| Admin Dashboard (`/admin/*`) | **Preserved & Tested** | Server-side RBAC on every API and layout |
-| Articles Module (authoring, rich-text sanitization, `article-media` quota, revisions, reviews, comments, reports, scheduling) | **Repaired & Tested** | Fixed revision restore contributor check + comment report 404/self-report handling; DB RLS hardened in `202612250002` |
-| Payments & Subscriptions (Manual + Razorpay) | **Verified (Code & Mocks)** | Server-side pricing, HMAC & webhook idempotency verified via unit tests; live Razorpay not run (`PAYMENT_MODE=manual`) |
-| Health & Cron (`/api/health`, `/api/cron/subscriptions`) | **Enhanced & Tested** | `/api/health` now probes live DB reachability safely without exposing secrets |
+| Public Discovery, Security Headers & `www` Redirect | **PASS** (`/`, `/explore`, 6 `/categories/*`, `/profiles/*`, `/articles`, `/pricing`, `/contact`, `308` apex redirect, CSP/HSTS) | **PASS** |
+| 6 Categories (`IND`, `BIZ`, `BRD`, `ORG`, `INS`, `DOC`) + Trainer/Teacher Separation | **PASS** (`6` categories, `27` `IND` & `15` `DOC` fields live in DB; `/categories/doctor` `200`; `get_public_profiles` RPC verified) | **PASS** (`6/6` in `tests/individual-profile.test.ts`; `28` files / `136` tests total) |
+| Doctor Profile Module (`DOC`) | **PASS** (Schema/RPC/Privacy `is_public = false`) / **BLOCKED** (Live interactive auth UI) | **PASS** (`6/6` tests in `tests/doctor-profile.test.ts` + `INT-01`, `INT-02`) |
+| Auth & Account Management | **PASS** (`/dashboard`, `/admin`, `/dashboard/profiles/new` `307` → HTTPS `/auth/login`, API `401`) / **NOT TESTED** (Live Google OAuth browser login) | **PASS** |
+| Articles & Admin Moderation | **PASS** (`/articles`, `/api/articles` `200`, DB RLS/triggers verified) / **NOT TESTED** (Live authenticated authoring) | **PASS** |
+| Payments (`PAYMENT_MODE=manual`) & Storage | **PASS** (`/api/health` confirms `manual`, `emailConfigured: true`, `cronConfigured: true`; 3 Storage buckets + policies verified) / **NOT TESTED** (Live Razorpay & live binary upload) | **PASS** |
 
 ---
 
-## 3. Identified Problems, Root Causes & Fixes Implemented
-
-### Code-Level Fixes Implemented (This Session)
-1. **BUG-01 (High):** `PATCH /api/account` & `AccountSettingsForm` — Saving settings threw HTTP `500` (`42501`) when `accountType` was submitted and permitted writing `user_metadata.account_type`. **Fixed** by rejecting non-admin `account_type` changes (`403`), omitting `account_type` from user-session `user_profiles.update()`, and making Account Type read-only in `AccountSettingsForm`.
-2. **BUG-02 (High):** `POST /api/auth/signout` (plus `register`/`forgot-password` fallback) — Used raw `new URL(request.url).origin`, redirecting to `0.0.0.0` / `localhost` behind Hostinger reverse proxy. **Fixed** by extracting shared `resolveSafeAppOrigin(request)` in `src/lib/auth/oauth.ts`.
-3. **BUG-03 (Medium-High):** `POST /api/admin/articles/[id]/revisions/restore` — Used `canUserAuthorArticles()` instead of `getUserAccountEntitlement().canCreateArticleDraft`, locking out non-approved draft authors. **Fixed**.
-4. **BUG-04 (Medium):** `POST /api/articles/comments/[commentId]/report` — Missing target comment validation caused FK `23503` → HTTP `500` on missing IDs and allowed self-reporting. **Fixed** (`404` / `400`).
-5. **BUG-05 (Medium):** `GET /api/health` — Checked only env string presence. **Fixed** to perform a bounded read-only DB probe (`databaseReachable`) and report `status`, `version`, `emailConfigured`, `cronConfigured`, and `rateLimitBackend`.
-
-### Database / RLS Fixes Prepared (Forward-Only Migration, Not Applied Yet)
-Prepared in [supabase/migrations/202612250002_security_remediation.sql](file:///c:/Users/vaibh/Downloads/BizNexPedia/supabase/migrations/202612250002_security_remediation.sql):
-- Revoke `EXECUTE` on `public.rls_auto_enable()` from `PUBLIC`, `anon`, `authenticated`.
-- Mask `user_id` in `get_public_article_reviews` / `get_public_article_comments` unless row owner or admin.
-- Prevent `article_reviews` / `article_comments` moderation bypass (`pre_moderated`) and owner un-hiding via `UPDATE`; block self-reviews on `public.reviews`.
-- Harden `articles` `INSERT`/`UPDATE` (`author_profile_id` ownership, counters, scheduling, `editor_notes`, `rejected_reason`).
-- Harden `user_profiles` `INSERT` (`account_type = 'individual'`, `is_active = TRUE`, JWT email) and `UPDATE` (`trg_guard_user_profile_privileged_columns`).
-- Harden `profiles` (`category_id`, `rejected_reason`, `suspended_reason`, `is_paid_required`), `profile_field_values`, `author_applications`, and `storage.objects` (`payment-proof` immutability, `article-media` active-article delete guard, public bucket listing scope).
-- Consolidate multiple permissive `SELECT` policies on 12 tables and add 24 covering FK indexes.
-
----
-
-## 4. Remaining Limitations & Blockers
-1. **Unapplied Migrations on Production (`kgqkvetdhtvlkvktdind`):** Both `202612250001_doctor_profile_category.sql` and `202612250002_security_remediation.sql` are pending user approval.
-2. **Uncommitted Git Working Tree:** All Doctor feature files, stabilization fixes, migrations, tests, and docs are uncommitted on local `main`.
-3. **External Configuration Not Tested Live:**
-   - Supabase Auth **Leaked Password Protection** (`auth_leaked_password_protection`) is currently disabled in production.
-   - Live browser Playwright E2E, live Google OAuth redirect on `https://biznexpedia.com`, live Razorpay checkout (`PAYMENT_MODE=manual`), and live Resend email delivery could not be executed in the offline sandbox / without external approval.
+## 4. Remaining Manual Actions & Uncommitted Follow-Ups
+1. **Apply Pending Individual Migration (`kgqkvetdhtvlkvktdind`):** Review and approve applying `supabase/migrations/202612270001_individual_profile_enhancement.sql` (adds 21 `individual` `category_fields` + extends `get_public_profiles()` JSON keyword matching; preserves all 6 existing `IND` fields & live `Vaibhav Gadhave` record).
+2. **Commit & Push Follow-Up Changes:** Local fixes `INT-01`, `INT-02`, and `IND-01` Enhancement (`src/`, `tests/individual-profile.test.ts`, `supabase/migrations/202612270001_individual_profile_enhancement.sql`, `supabase/seed.sql`, and `docs/*.md`) await commit/push approval to `origin/main` + Hostinger rebuild.
+3. **Supabase Dashboard:** Enable **Leaked Password Protection** (`auth_leaked_password_protection`), verify Google OAuth URLs, and periodically export manual `pg_dump` snapshots (Free plan shows `No backups`).
+4. **Hostinger & Live QA:** Check Hostinger hPanel runtime/cron logs and perform an authenticated smoke pass with a dedicated test account across Google OAuth, Individual (`IND`) 8-section creation/approval, Doctor creation/approval, Article creation, and Manual Payment submission.

@@ -27,6 +27,7 @@ import {
 import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
 import { getCategoryMetaBySlug } from "@/lib/data/categories";
 import { DoctorProfileForm } from "@/components/forms/doctor-profile-form";
+import { IndividualProfileForm } from "@/components/forms/individual-profile-form";
 import { ProfileEditRequestControls } from "@/components/dashboard/profile-edit-request-controls";
 import { SearchableCombobox } from "@/components/ui/searchable-combobox";
 import { Button } from "@/components/ui/button";
@@ -127,6 +128,7 @@ export function DynamicProfileEditor({
   const [websiteUrl, setWebsiteUrl] = useState(initialProfile?.website_url ?? "");
   const [socialLinks, setSocialLinks] = useState({
     linkedin: initialProfile?.social_links?.linkedin ?? "",
+    facebook: initialProfile?.social_links?.facebook ?? "",
     x: initialProfile?.social_links?.x ?? "",
     instagram: initialProfile?.social_links?.instagram ?? "",
     youtube: initialProfile?.social_links?.youtube ?? "",
@@ -849,6 +851,27 @@ export function DynamicProfileEditor({
     );
   }
 
+  if (selectedCategory?.slug === "individual") {
+    const enhancementFieldsInDb = activeFields.some(
+      (f) => f.field_key === "professional_category"
+    );
+    return (
+      <IndividualProfileForm
+        categories={effectiveCategories}
+        individualCategoryId={selectedCategory.id}
+        enhancementFieldsInDb={enhancementFieldsInDb}
+        onSelectCategoryId={(nextId) => setCategoryId(nextId)}
+        initialProfile={initialProfile}
+        initialFieldValues={initialFieldValues}
+        initialSections={initialSections}
+        initialMedia={initialMedia}
+        correctionNotes={correctionNotes}
+        latestEditRequest={latestEditRequest}
+        editRequestHistory={editRequestHistory}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Header status bar */}
@@ -1408,6 +1431,15 @@ export function DynamicProfileEditor({
                 value={socialLinks.linkedin}
                 onChange={(e) => setSocialLinks((p) => ({ ...p, linkedin: e.target.value }))}
                 placeholder="https://linkedin.com/..."
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Facebook URL</Label>
+              <Input
+                disabled={!canEdit}
+                value={socialLinks.facebook}
+                onChange={(e) => setSocialLinks((p) => ({ ...p, facebook: e.target.value }))}
+                placeholder="https://facebook.com/..."
               />
             </div>
             <div className="space-y-1.5">

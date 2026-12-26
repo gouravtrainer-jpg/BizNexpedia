@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserContext } from "@/lib/auth/rbac";
 import { profileUpsertSchema } from "@/lib/validation/schemas";
 import { normalizeDoctorFieldValues } from "@/lib/profiles/doctor";
+import { normalizeIndividualFieldValues } from "@/lib/profiles/individual";
 import { slugifyProfileName } from "@/lib/workflows/status-machine";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { logAuditEvent } from "@/lib/security/audit";
@@ -110,6 +111,23 @@ export async function POST(request: Request) {
       effectiveFieldValues = normalizedDoctor.fieldValues;
       if (!effectivePrimaryRole.trim() && typeof effectiveFieldValues.specialization === "string") {
         effectivePrimaryRole = effectiveFieldValues.specialization;
+      }
+    } else if (category.slug === "individual") {
+      const normalizedInd = normalizeIndividualFieldValues(effectiveFieldValues);
+      if (normalizedInd.error) {
+        return NextResponse.json(
+          { error: normalizedInd.error },
+          { status: 400 }
+        );
+      }
+      effectiveFieldValues = normalizedInd.fieldValues;
+      if (!effectivePrimaryRole.trim()) {
+        effectivePrimaryRole =
+          (typeof effectiveFieldValues.current_role_title === "string" &&
+            effectiveFieldValues.current_role_title) ||
+          (typeof effectiveFieldValues.professional_category === "string" &&
+            effectiveFieldValues.professional_category) ||
+          "";
       }
     }
 

@@ -2,15 +2,19 @@ import {
   Award,
   BadgeCheck,
   BookOpen,
+  Briefcase,
   Building2,
   Calendar,
   ExternalLink,
+  FolderGit2,
   Globe,
+  GraduationCap,
   Handshake,
   Mail,
   MapPin,
   Phone,
   ShieldCheck,
+  Sparkles,
   Stethoscope,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ContactTrackLink } from "@/components/public/contact-track-link";
 import { MemberAvatar } from "@/components/shared/member-avatar";
 import { extractDoctorViewData } from "@/lib/profiles/doctor";
+import { extractIndividualViewData } from "@/lib/profiles/individual";
 import { sanitizeExternalUrl } from "@/lib/utils";
 import type {
   AccountType,
@@ -74,14 +79,16 @@ export function PublicProfileView({
   const isVerified = profile.verification_status === "verified";
   const categorySlug = category?.slug ?? "business";
   const isPersonProfile = categorySlug === "individual" || categorySlug === "doctor";
-  const doctorData =
-    categorySlug === "doctor" ? extractDoctorViewData(profile, fieldValues) : null;
-
   const publicFields = fieldValues.filter((fv) => {
     if (!fv.field?.is_public) return false;
     if (Array.isArray(fv.value_json)) return fv.value_json.length > 0;
     return Boolean(fv.value_text && fv.value_text.trim().length > 0);
   });
+
+  const doctorData =
+    categorySlug === "doctor" ? extractDoctorViewData(profile, publicFields) : null;
+  const individualData =
+    categorySlug === "individual" ? extractIndividualViewData(profile, publicFields) : null;
 
   const socialEntries = canDisplayPremiumContact
     ? Object.entries(profile.social_links ?? {})
@@ -205,6 +212,21 @@ export function PublicProfileView({
                         {doctorData.experienceYears}+ years clinical experience
                       </span>
                     )}
+                    {individualData?.professionalCategory && (
+                      <Badge variant="neutral">{individualData.professionalCategory}</Badge>
+                    )}
+                    {individualData?.employmentType && (
+                      <Badge variant="outline">{individualData.employmentType}</Badge>
+                    )}
+                    {individualData?.workingMode && (
+                      <Badge variant="royal">{individualData.workingMode}</Badge>
+                    )}
+                    {individualData?.experienceYears && (
+                      <span className="inline-flex items-center gap-1">
+                        <Briefcase className="h-3.5 w-3.5 text-royal-600" />
+                        {individualData.experienceYears}+ years experience
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -219,7 +241,7 @@ export function PublicProfileView({
                   className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-royal-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-royal-700"
                 >
                   <Globe className="h-4 w-4" />
-                  Official Website
+                  {categorySlug === "individual" ? "Website / Portfolio" : "Official Website"}
                   <ExternalLink className="h-3.5 w-3.5" />
                 </ContactTrackLink>
               )}
@@ -426,6 +448,415 @@ export function PublicProfileView({
                     )}
                   </CardContent>
                 </Card>
+              </>
+            ) : individualData ? (
+              <>
+                {/* Individual Specialization, Core Skills & Subjects */}
+                {(individualData.currentRoleTitle ||
+                  individualData.affiliatedOrganisation ||
+                  individualData.specializations.length > 0 ||
+                  individualData.coreSkills.length > 0 ||
+                  individualData.subjectsTopics.length > 0 ||
+                  individualData.languages.length > 0) && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 font-serif text-xl">
+                        <Briefcase className="h-5 w-5 text-royal-600" />
+                        Professional Details &amp; Specialization
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid gap-5 sm:grid-cols-2">
+                      {individualData.currentRoleTitle && (
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Current Role / Designation
+                          </p>
+                          <p className="mt-1 text-sm font-medium text-navy-900">
+                            {individualData.currentRoleTitle}
+                          </p>
+                        </div>
+                      )}
+                      {individualData.affiliatedOrganisation && (
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Affiliated Organisation
+                          </p>
+                          <p className="mt-1 text-sm font-medium text-navy-900">
+                            {individualData.affiliatedOrganisation}
+                          </p>
+                        </div>
+                      )}
+                      {individualData.specializations.length > 0 && (
+                        <div className="sm:col-span-2">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Specialization
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {individualData.specializations.map((item) => (
+                              <Badge key={item} variant="royal">
+                                {item}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {individualData.coreSkills.length > 0 && (
+                        <div className="sm:col-span-2">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Core Skills
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {individualData.coreSkills.map((skill) => (
+                              <Badge key={skill} variant="neutral">
+                                {skill}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {individualData.subjectsTopics.length > 0 && (
+                        <div className="sm:col-span-2">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Subjects / Topics
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {individualData.subjectsTopics.map((topic) => (
+                              <Badge key={topic} variant="outline">
+                                {topic}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {individualData.languages.length > 0 && (
+                        <div className="sm:col-span-2">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Languages
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {individualData.languages.map((lang) => (
+                              <Badge key={lang} variant="neutral">
+                                {lang}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Qualifications & Certifications */}
+                {(individualData.qualifications.length > 0 ||
+                  individualData.legacyEducationSummary ||
+                  individualData.certifications.length > 0) && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 font-serif text-xl">
+                        <GraduationCap className="h-5 w-5 text-royal-600" />
+                        Qualifications &amp; Certifications
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      {individualData.qualifications.length > 0 && (
+                        <div className="space-y-2.5">
+                          {individualData.qualifications.map((qual, idx) => (
+                            <div
+                              key={`${qual.qualificationName}-${idx}`}
+                              className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+                            >
+                              <p className="font-semibold text-navy-900">
+                                {qual.qualificationName}
+                              </p>
+                              {(qual.universityOrInstitute || qual.completionYear) && (
+                                <p className="mt-0.5 text-xs text-slate-600">
+                                  {[qual.universityOrInstitute, qual.completionYear]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {individualData.legacyEducationSummary && (
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Education &amp; Credentials
+                          </p>
+                          <p className="mt-1 whitespace-pre-line text-sm text-navy-900">
+                            {individualData.legacyEducationSummary}
+                          </p>
+                        </div>
+                      )}
+                      {individualData.certifications.length > 0 && (
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Certifications
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {individualData.certifications.map((cert) => (
+                              <Badge key={cert} variant="gold">
+                                {cert}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Professional Experience & Impact Stats */}
+                {(individualData.experiences.length > 0 ||
+                  individualData.workshopsConducted ||
+                  individualData.participantsTrained ||
+                  individualData.organizationsServed) && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 font-serif text-xl">
+                        <Briefcase className="h-5 w-5 text-royal-600" />
+                        Professional Experience &amp; Impact
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-5">
+                      {(individualData.workshopsConducted ||
+                        individualData.participantsTrained ||
+                        individualData.organizationsServed) && (
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          {individualData.workshopsConducted && (
+                            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-center">
+                              <p className="font-serif text-2xl font-bold text-navy-900">
+                                {individualData.workshopsConducted}
+                              </p>
+                              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                Workshops Conducted
+                              </p>
+                            </div>
+                          )}
+                          {individualData.participantsTrained && (
+                            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-center">
+                              <p className="font-serif text-2xl font-bold text-navy-900">
+                                {individualData.participantsTrained}
+                              </p>
+                              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                Participants Trained
+                              </p>
+                            </div>
+                          )}
+                          {individualData.organizationsServed && (
+                            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-center">
+                              <p className="font-serif text-2xl font-bold text-navy-900">
+                                {individualData.organizationsServed}
+                              </p>
+                              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                Organizations Served
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {individualData.experiences.length > 0 && (
+                        <div className="space-y-3">
+                          {individualData.experiences.map((exp, idx) => (
+                            <div
+                              key={`${exp.organizationName}-${idx}`}
+                              className="border-l-2 border-royal-300 pl-4 text-sm"
+                            >
+                              <p className="font-semibold text-navy-900">
+                                {exp.designation} — {exp.organizationName}
+                              </p>
+                              {(exp.startYear || exp.currentlyWorking || exp.endYear) && (
+                                <p className="text-xs text-slate-500">
+                                  {exp.startYear || "—"} –{" "}
+                                  {exp.currentlyWorking ? "Present" : exp.endYear || "—"}
+                                </p>
+                              )}
+                              {exp.rolesAndResponsibilities && (
+                                <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-700">
+                                  {exp.rolesAndResponsibilities}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Services Offered */}
+                {individualData.servicesOffered.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 font-serif text-xl">
+                        <Sparkles className="h-5 w-5 text-royal-600" />
+                        Services Offered
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2.5">
+                      <div className="flex flex-wrap gap-2">
+                        {individualData.servicesOffered.map((svc) => (
+                          <Badge key={svc} variant="royal">
+                            {svc}
+                          </Badge>
+                        ))}
+                      </div>
+                      {individualData.servicesOfferedOther && (
+                        <p className="text-sm text-slate-700">
+                          <span className="font-semibold text-navy-900">Custom Service:</span>{" "}
+                          {individualData.servicesOfferedOther}
+                        </p>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Achievements, Speaking Engagements & Books */}
+                {(individualData.notableAchievements ||
+                  individualData.speakingEngagements.length > 0 ||
+                  individualData.booksAuthored.length > 0) && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 font-serif text-xl">
+                        <Award className="h-5 w-5 text-gold-600" />
+                        Achievements, Speaking &amp; Books Authored
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-5">
+                      {individualData.notableAchievements && (
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Notable Achievements &amp; Awards
+                          </p>
+                          <p className="mt-1 whitespace-pre-line text-justify text-sm leading-relaxed text-slate-700">
+                            {individualData.notableAchievements}
+                          </p>
+                        </div>
+                      )}
+                      {individualData.speakingEngagements.length > 0 && (
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Speaking Engagements
+                          </p>
+                          <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-navy-900">
+                            {individualData.speakingEngagements.map((sp, idx) => (
+                              <li key={`${sp}-${idx}`}>{sp}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {individualData.booksAuthored.length > 0 && (
+                        <div className="space-y-2">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Books Authored
+                          </p>
+                          {individualData.booksAuthored.map((book, idx) => (
+                            <div
+                              key={`${book.name}-${idx}`}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm"
+                            >
+                              <span className="font-medium text-navy-900">{book.name}</span>
+                              {book.link && (
+                                <a
+                                  href={book.link}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-royal-600 hover:underline"
+                                >
+                                  View Book <ExternalLink className="h-3 w-3" />
+                                </a>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Collaboration Availability */}
+                {individualData.availableForCollaboration && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 font-serif text-xl">
+                        <Handshake className="h-5 w-5 text-royal-600" />
+                        Available for Collaboration
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2.5 text-sm">
+                      <p className="font-medium text-navy-900">
+                        Open to professional collaborations and engagements
+                      </p>
+                      {individualData.collaborationTypes.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {individualData.collaborationTypes.map((cType) => (
+                            <Badge key={cType} variant="royal">
+                              {cType}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Career Highlights & Projects */}
+                {(individualData.careerHighlights || individualData.projects.length > 0) && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 font-serif text-xl">
+                        <FolderGit2 className="h-5 w-5 text-royal-600" />
+                        Career Highlights &amp; Projects
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-5">
+                      {individualData.careerHighlights && (
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Career Highlights
+                          </p>
+                          <p className="mt-1 whitespace-pre-line text-justify text-sm leading-relaxed text-slate-700">
+                            {individualData.careerHighlights}
+                          </p>
+                        </div>
+                      )}
+                      {individualData.projects.length > 0 && (
+                        <div className="space-y-2.5">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Projects
+                          </p>
+                          {individualData.projects.map((proj, idx) => (
+                            <div
+                              key={`${proj.name}-${idx}`}
+                              className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="font-semibold text-navy-900">{proj.name}</p>
+                                {proj.url && (
+                                  <a
+                                    href={proj.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-xs font-semibold text-royal-600 hover:underline"
+                                  >
+                                    View Project <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                )}
+                              </div>
+                              {proj.description && (
+                                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                                  {proj.description}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
               </>
             ) : (
               publicFields.length > 0 && (

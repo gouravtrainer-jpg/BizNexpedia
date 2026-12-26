@@ -80,7 +80,10 @@ import {
   sanitizeDoctorPublications,
   validateDoctorSubmission,
 } from "@/lib/profiles/doctor";
-import { inferAccountTypeFromCategorySlug } from "@/lib/subscriptions/account-entitlements";
+import {
+  getUserAccountEntitlement,
+  inferAccountTypeFromCategorySlug,
+} from "@/lib/subscriptions/account-entitlements";
 import type { Category, CategoryField, Profile, ProfileFieldValue } from "@/types/database";
 
 const DOC_CAT_UUID = "66666666-6666-4666-8666-666666666666";
@@ -445,6 +448,9 @@ describe("Doctor / Medical Professional Profile — Separate Workflow, Validatio
       prevPos = idx;
     }
     expect(formHtml).toContain(DOCTOR_DECLARATION_TEXT.replace(/&/g, "&amp;"));
+    expect(formHtml).toContain("Save Draft");
+    expect(formHtml).toContain("Preview Profile");
+    expect(formHtml).toContain("Submit for Review");
     expect(formHtml).not.toContain("Date of Birth");
     expect(formHtml).not.toContain("Trainer");
     expect(formHtml).not.toContain("Teacher");
@@ -569,5 +575,63 @@ describe("Doctor / Medical Professional Profile — Separate Workflow, Validatio
     expect(sql).toContain(
       "GRANT EXECUTE ON FUNCTION public.get_public_profiles(TEXT, TEXT, TEXT[], TEXT, TEXT, TEXT, BOOLEAN, BOOLEAN, TEXT, INTEGER, INTEGER) TO anon, authenticated, service_role;"
     );
+  });
+
+  it("infers individual account_type fallback for Doctor-only owners when account metadata is absent", async () => {
+    const prevUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const prevKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://kgqkvetdhtvlkvktdind.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-test-key";
+
+    try {
+      const mockDb = {
+        from: (table: string) => {
+          if (table === "admin_settings") {
+            return { select: () => ({ in: async () => ({ data: [] }) }) };
+          }
+          if (table === "user_profiles" || table === "article_authors") {
+            return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) };
+          }
+          if (table === "article_subscriptions" || table === "subscriptions") {
+            return {
+              select: () => ({
+                eq: () => ({ order: () => ({ limit: async () => ({ data: [] }) }) }),
+              }),
+            };
+          }
+          if (table === "article_media") {
+            return { select: () => ({ eq: () => ({ eq: async () => ({ data: [] }) }) }) };
+          }
+          if (table === "profiles") {
+            return {
+              select: () => ({
+                eq: () => ({
+                  is: () => ({
+                    limit: async () => ({ data: [{ category: { slug: "doctor" } }] }),
+                  }),
+                }),
+              }),
+            };
+          }
+          return {};
+        },
+        auth: {
+          getUser: async () => ({ data: { user: null } }),
+        },
+      };
+
+      const entitlement = await getUserAccountEntitlement(OWNER_UUID, {
+        client: mockDb as unknown as Parameters<typeof getUserAccountEntitlement>[1] extends infer T
+          ? T extends { client?: infer C }
+            ? C
+            : never
+          : never,
+      });
+      expect(entitlement.accountType).toBe("individual");
+      expect(entitlement.planCode).toBe("individual_free");
+    } finally {
+      process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl;
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = prevKey;
+    }
   });
 });

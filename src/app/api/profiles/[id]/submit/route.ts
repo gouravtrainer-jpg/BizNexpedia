@@ -8,6 +8,7 @@ import {
   UNLOCKED_EDIT_REQUEST_STATUSES,
 } from "@/lib/profiles/edit-requests";
 import { validateDoctorSubmission } from "@/lib/profiles/doctor";
+import { validateIndividualSubmission } from "@/lib/profiles/individual";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { logAuditEvent } from "@/lib/security/audit";
 import { dispatchNotification } from "@/lib/notifications/dispatcher";
@@ -105,6 +106,20 @@ export async function POST(
         if (!docCheck.ok) {
           return NextResponse.json(
             { error: docCheck.errors[0], issues: docCheck.errors },
+            { status: 400 }
+          );
+        }
+      } else if (liveCatSlug === "individual") {
+        const indCheck = validateIndividualSubmission({
+          displayName: sp.display_name,
+          overview: sp.overview,
+          city: sp.city,
+          state: sp.state,
+          fieldValues: stagedSnapshot.fieldValues ?? {},
+        });
+        if (!indCheck.ok) {
+          return NextResponse.json(
+            { error: indCheck.errors[0], issues: indCheck.errors },
             { status: 400 }
           );
         }
@@ -251,7 +266,8 @@ export async function POST(
       const catMeta = Array.isArray(profMeta.category)
         ? profMeta.category[0]
         : profMeta.category;
-      if ((catMeta as { slug?: string } | null)?.slug === "doctor") {
+      const catSlug = (catMeta as { slug?: string } | null)?.slug;
+      if (catSlug === "doctor" || catSlug === "individual") {
         const fvMap: Record<string, unknown> = {};
         const fvRows = (profMeta.field_values ?? []) as Array<{
           value_text?: string | null;
@@ -263,16 +279,25 @@ export async function POST(
           const k = fObj?.field_key;
           if (k) fvMap[k] = r.value_json ?? r.value_text ?? "";
         }
-        const docCheck = validateDoctorSubmission({
-          displayName: profMeta.display_name,
-          overview: profMeta.overview,
-          city: profMeta.city,
-          state: profMeta.state,
-          fieldValues: fvMap,
-        });
-        if (!docCheck.ok) {
+        const checkResult =
+          catSlug === "doctor"
+            ? validateDoctorSubmission({
+                displayName: profMeta.display_name,
+                overview: profMeta.overview,
+                city: profMeta.city,
+                state: profMeta.state,
+                fieldValues: fvMap,
+              })
+            : validateIndividualSubmission({
+                displayName: profMeta.display_name,
+                overview: profMeta.overview,
+                city: profMeta.city,
+                state: profMeta.state,
+                fieldValues: fvMap,
+              });
+        if (!checkResult.ok) {
           return NextResponse.json(
-            { error: docCheck.errors[0], issues: docCheck.errors },
+            { error: checkResult.errors[0], issues: checkResult.errors },
             { status: 400 }
           );
         }

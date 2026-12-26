@@ -140,6 +140,62 @@ export interface DoctorPublicationEntry {
   link: string;
 }
 
+export type IndividualProfessionalCategory =
+  | "Trainer"
+  | "Teacher"
+  | "Educator"
+  | "Coach"
+  | "Speaker"
+  | "Consultant"
+  | "Other";
+
+export type IndividualEmploymentType =
+  | "Full-time"
+  | "Part-time"
+  | "Freelance"
+  | "Self-employed"
+  | "Contract"
+  | "Other";
+
+export type IndividualWorkingMode = "Online" | "Offline" | "Both";
+
+export type IndividualCollaborationType =
+  | "Guest Lecture"
+  | "Podcast"
+  | "Webinar"
+  | "Workshop"
+  | "Corporate Training"
+  | "Panel Discussion"
+  | "Conference"
+  | "Mentorship"
+  | "Other";
+
+export interface IndividualQualificationEntry {
+  qualificationName: string;
+  universityOrInstitute: string;
+  completionYear: string;
+}
+
+export interface IndividualExperienceEntry {
+  organizationName: string;
+  designation: string;
+  startYear: string;
+  endYear: string;
+  currentlyWorking: boolean;
+  rolesAndResponsibilities: string;
+}
+
+export interface IndividualBookEntry {
+  name: string;
+  link: string;
+}
+
+export interface IndividualProjectEntry {
+  name: string;
+  description: string;
+  url: string;
+}
+
 export interface Category {
   id: string;
   slug: CategorySlug;

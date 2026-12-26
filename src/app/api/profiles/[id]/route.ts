@@ -6,6 +6,7 @@ import { logAuditEvent } from "@/lib/security/audit";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { profileUpsertSchema } from "@/lib/validation/schemas";
 import { normalizeDoctorFieldValues } from "@/lib/profiles/doctor";
+import { normalizeIndividualFieldValues } from "@/lib/profiles/individual";
 import {
   buildLiveProfileSnapshot,
   getActiveProfileEditRequest,
@@ -182,6 +183,25 @@ export async function PATCH(
       ...input,
       primaryIndustryOrRole: input.primaryIndustryOrRole.trim() || spec,
       fieldValues: normalizedDoctor.fieldValues,
+    };
+  } else if (existingCatSlug === "individual") {
+    const normalizedInd = normalizeIndividualFieldValues(input.fieldValues ?? {});
+    if (normalizedInd.error) {
+      return NextResponse.json(
+        { error: normalizedInd.error },
+        { status: 400 }
+      );
+    }
+    const roleOrCat =
+      (typeof normalizedInd.fieldValues.current_role_title === "string" &&
+        normalizedInd.fieldValues.current_role_title) ||
+      (typeof normalizedInd.fieldValues.professional_category === "string" &&
+        normalizedInd.fieldValues.professional_category) ||
+      "";
+    input = {
+      ...input,
+      primaryIndustryOrRole: input.primaryIndustryOrRole.trim() || roleOrCat,
+      fieldValues: normalizedInd.fieldValues,
     };
   }
 

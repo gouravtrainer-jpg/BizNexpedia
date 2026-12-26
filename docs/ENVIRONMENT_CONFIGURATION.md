@@ -53,11 +53,13 @@
 
 ---
 
-## 3. External Service Settings Checklist (Manual Configuration)
+## 3. External Service & Backup Settings Checklist (Manual Configuration)
 1. **Supabase Auth (`kgqkvetdhtvlkvktdind`):**
    - **Site URL:** `https://biznexpedia.com`
    - **Redirect URLs:** `https://biznexpedia.com/auth/callback` (and `http://localhost:3000/auth/callback` for local dev only if needed)
    - **Google Provider:** Enabled with matching Client ID / Secret and authorized redirect URI `https://kgqkvetdhtvlkvktdind.supabase.co/auth/v1/callback`
-   - **Password Security:** Enable Leaked Password Protection (HaveIBeenPwned) and minimum 8+ character strong password policy
-2. **Hostinger Scheduler / Cron:**
+   - **Password Security:** Enable Leaked Password Protection (HaveIBeenPwned — currently flagged `WARN` by Supabase Security Advisors) and minimum 8+ character strong password policy
+2. **Database Backups (`kgqkvetdhtvlkvktdind` Free Plan):**
+   - Note that `.env.local` contains only REST/Auth keys (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`) and **not** `DATABASE_URL` or `SUPABASE_DB_PASSWORD`. Use the Supabase Dashboard → **Connect** PostgreSQL URI on a machine with `pg_dump` to create & verify backups prior to schema migrations (`202612270001_individual_profile_enhancement.sql`).
+3. **Hostinger Scheduler / Cron:**
    - Schedule daily `GET` or `POST` to `https://biznexpedia.com/api/cron/subscriptions` with header `Authorization: Bearer <CRON_SECRET>`.

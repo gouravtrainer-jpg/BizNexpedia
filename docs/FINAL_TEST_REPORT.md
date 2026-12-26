@@ -1,7 +1,7 @@
 # BizNexpedia — Final Test & Verification Report
 
-- **Date:** 2026-12-26
-- **Commit Base:** `fd6e31da6e97650a566a239ec65a482004f6359c` (`main` + uncommitted Doctor profile, stabilization fixes, migrations, tests, and docs)
+- **Date:** 2026-12-27
+- **Live Remote Commit:** `b29fc9fd6b67f5d8fdf3d9eb23da10017e48d577` (plus uncommitted local fixes `INT-01`, `INT-02`, Individual Profile Enhancement `IND-01` + `202612270001_individual_profile_enhancement.sql` + regression tests)
 - **Target Project:** `kgqkvetdhtvlkvktdind` / `https://biznexpedia.com`
 
 ---
@@ -12,52 +12,40 @@
 |---|---|---|---|
 | TypeScript | `npm run typecheck` | **PASS** | `tsc --noEmit` exited with code `0` |
 | ESLint | `npm run lint` | **PASS** | `next lint` exited with code `0` (`✔ No ESLint warnings or errors`) |
-| Unit & Integration Suite | `npm test` | **PASS** | `vitest run`: **27/27 test files passed**, **129/129 tests passed** (mocked Supabase/Razorpay/Resend) |
-| Production Build | `npm run build` | **PASS** | `next build` exited with code `0`; `45/45` static pages generated; middleware `96.3 kB` |
-
-### Test Coverage Breakdown (`27` Vitest Suites)
-- **Authentication & OAuth:** `tests/google-oauth-auth.test.ts` (6), `tests/registration-and-location.test.ts` (5), `tests/stabilization-regression.test.ts` (BUG-02 signout origin)
-- **Account & Profiles (IND/BIZ/BRD/ORG/INS + DOC):** `tests/member-avatar-and-profile.test.ts` (3), `tests/doctor-profile.test.ts` (5), `tests/profile-cards-and-sharing.test.ts` (5), `tests/profile-edit-requests.test.ts` (2), `tests/profile-deletion-and-entitlements.test.ts` (3), `tests/status-machine.test.ts` (5), `tests/public-services-and-account.test.ts` (9), `tests/stabilization-regression.test.ts` (BUG-01)
-- **Articles & Editorial:** `tests/articles-module.test.ts` (5), `tests/articles-expansion.test.ts` (5), `tests/article-image-manager.test.ts` (5), `tests/admin-article-editorial-workflow.test.ts` (4), `tests/author-article-deletion.test.ts` (5), `tests/contact-and-reading-time.test.ts` (3), `tests/stabilization-regression.test.ts` (BUG-03, BUG-04)
-- **Payments, Subscriptions & Cron:** `tests/final-subscription-system.test.ts` (4), `tests/admin-subscription-management.test.ts` (6), `tests/manual-payment-and-hostinger.test.ts` (4), `tests/razorpay-and-cron.test.ts` (4)
-- **Security, Guards & Readiness:** `tests/security-remediation.test.ts` (13), `tests/staging-remediation.test.ts` (6), `tests/validation-and-security.test.ts` (5), `tests/api-guards.test.ts` (2), `tests/analytics-and-api-errors.test.ts` (5), `tests/production-readiness.test.ts` (3), `tests/stabilization-regression.test.ts` (BUG-05)
+| Unit & Integration Suite | `npm test` | **PASS** | `vitest run`: **28/28 test files passed**, **136/136 tests passed** (mocked Supabase/Razorpay/Resend), including `tests/individual-profile.test.ts` (`6/6`) |
+| Production Build | `npm run build` | **PASS** | `next build` exited with code `0` (`Next.js 15.5.31`); `45/45` static pages; Middleware `96.3 kB` |
+| Secret Scan | `Select-String -CaseSensitive` | **PASS** | `0` real API keys, JWTs, or service-role secrets found across `src/`, `tests/`, `supabase/`, `docs/` |
 
 ---
 
-## 2. Local Production Server Check (`npm run start`)
+## 2. Local Production Server Verification (`next start`)
 
 Executed inside Standard Sandbox Mode (outbound network disabled):
-- **Server Startup:** **PASS** (`READY=True`, listening on port `3098`).
-- **Static / Auth-Protected Routes:**
-  - `/about` → **200 PASS**
-  - `/contact` → **200 PASS**
-  - `/privacy` → **200 PASS**
-  - `/terms` → **200 PASS**
-  - `/auth/login` → **200 PASS**
-  - `/robots.txt` → **200 PASS**
-  - `/dashboard` → **307 PASS** (redirects unauthenticated requests)
-  - `/admin` → **307 PASS** (redirects unauthenticated requests)
-- **Database-Dependent Routes in Offline Sandbox:**
-  - `/api/health` → **503** (`{"ok":false,"status":"degraded",...,"databaseConfigured":true,"databaseReachable":false,...}`) — **Expected in offline sandbox** (confirms graceful degradation and zero secret leakage).
-  - `/`, `/explore`, `/articles`, `/pricing` → **BLOCKED (Sandbox Network Isolation)**: initial probe timed out waiting on outbound TCP to `kgqkvetdhtvlkvktdind.supabase.co` inside the offline sandbox.
+- **Server Startup:** `node node_modules/next/dist/bin/next start -p 3107 -H 127.0.0.1` — **PASS** (`LOCAL_PROD_READY=True`, `Ready in 2.4s`, Next.js `15.5.31`).
+- **Routes Verified:**
+  - `/about`, `/contact`, `/privacy`, `/terms`, `/auth/login`, `/robots.txt` → **200 PASS**
+  - `/dashboard`, `/admin` → **307 PASS**
+  - `/api/profiles` → **401 PASS**
+  - `/api/health` → **503** (expected in offline sandbox because TCP to Supabase is disabled; verifies graceful degradation and zero secret leakage).
 
 ---
 
-## 3. Not Tested / Blocked Items (Honest Accounting)
+## 3. Live Production Verification (`https://biznexpedia.com` & `kgqkvetdhtvlkvktdind`)
+
+Executed read-only against live Hostinger deployment (`b29fc9f`, `2026-12-27 01:49 IST`) and live Supabase (`kgqkvetdhtvlkvktdind`):
+- **`GET https://biznexpedia.com/api/health`:** **200 PASS** (`ok: true`, `databaseConfigured: true`, `databaseReachable: true`, `emailConfigured: true`, `cronConfigured: true`, `paymentMode: "manual"`, `razorpayConfigured: false`, `rateLimitBackend: "supabase_postgres"`).
+- **Redirects & Security Headers:** **PASS** — `http://biznexpedia.com/` returns `301` (HTTPS enforcement); `https://www.biznexpedia.com/` returns `308` → `https://biznexpedia.com`; confirmed `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`, and `Content-Security-Policy`.
+- **Live Public & Guard Routes:** **PASS** — `GET /`, `/explore`, `/categories/individual`, `/categories/business`, `/categories/brand`, `/categories/organisation`, `/categories/institution`, `/categories/doctor`, `/profiles/vaibhav-gadhave-734518`, `/articles`, `/pricing`, `/contact`, `/auth/login`, `/sitemap.xml`, `/robots.txt` return `200`; `/dashboard` returns `307` → `/auth/login?redirect=%2Fdashboard`; `/api/profiles` returns `401`.
+- **Live Supabase Migrations:** `15/15` applied through `202612270001_individual_profile_enhancement` (`20261226203207`)
+- **Live Parity (`kgqkvetdhtvlkvktdind`):** **PASS** (`15/15` migrations applied, `43/43` `public` tables with RLS enabled, `6` categories, `27` `IND` & `15` `DOC` fields [`63` total `category_fields`], `6` total / `3` active `profiles`, `3` storage buckets with `10` `storage.objects` policies, `get_public_profiles()` executable & verified, `get_advisors` checked for security & performance).
+- **Live Supabase Pre-Migration Parity (`kgqkvetdhtvlkvktdind`):** **PASS** (`14` migrations applied, `6` categories, `42` `category_fields`, `6` legacy `IND` fields intact, `3` active profiles, `get_advisors` confirmed only `auth_leaked_password_protection` `WARN`).
+
+---
+
+## 4. Not Tested / Blocked Items (Honest Accounting)
 
 | Workflow / Test | Status | Reason |
 |---|---|---|
-| Live SQL Verification (`20261225_SECURITY_REMEDIATION_VERIFICATION.sql`) | **BLOCKED** | Production SQL execution & migrations prohibited without approval |
-| Playwright / Browser E2E (Workflows 1–10) | **NOT TESTED** | No Playwright suite installed in repo (`package.json`); external live browser flows require post-deploy run |
-| Live Google OAuth on `https://biznexpedia.com` | **BLOCKED / NOT TESTED** | Requires live deployment & Supabase Auth dashboard URL/provider verification |
-| Live Razorpay Checkout & Webhooks | **NOT TESTED** | Currently `PAYMENT_MODE=manual`; covered by mocked unit/integration tests |
-| Live Resend Email Delivery | **NOT TESTED** | Requires production `RESEND_API_KEY` + `EMAIL_FROM` |
-
----
-
-## 4. Remaining Blockers Before Production Sign-Off
-1. **Explicit user approval** to commit & push the 23+ updated/new files to `origin/main`.
-2. **Apply pending migrations** in order (`202612250001_doctor_profile_category.sql` → `202612250002_security_remediation.sql`) on `kgqkvetdhtvlkvktdind` after confirming a DB backup.
-3. **Run `docs/20261225_SECURITY_REMEDIATION_VERIFICATION.sql`** and re-check Supabase `get_issues`.
-4. **Enable Supabase Auth Leaked Password Protection** and verify Google OAuth Site URL / Redirect URLs.
-5. **Deploy updated `main` to Hostinger** and verify `GET https://biznexpedia.com/api/health` returns `200` (`"ok": true, "databaseReachable": true`) plus smoke-test Google OAuth and Doctor profile flows live.
+| Live Interactive Browser / Authenticated E2E (`IND` 8 sections, `DOC` submission, photo upload, Admin review, Google OAuth login, Manual payment proof upload) | **NOT TESTED** | No Chrome remote debugging (`DevToolsActivePort` missing) or dedicated QA test account credentials available locally |
+| Section B SQL Role Simulation (`20261225_SECURITY_REMEDIATION_VERIFICATION.sql`) | **NOT TESTED** | Skipped against production `kgqkvetdhtvlkvktdind` to avoid synthetic `auth.users` writes on live database |
+| Live Razorpay Checkout & Live Resend Emails | **NOT TESTED** | `PAYMENT_MODE=manual` (`razorpayConfigured: false`); no unsolicited production emails sent |

@@ -586,6 +586,19 @@ export function DoctorProfileForm({
     }
   }
 
+  async function handlePreviewProfile() {
+    if (!canEdit) {
+      if (profileId) {
+        router.push(`/dashboard/profiles/${profileId}/preview`);
+      }
+      return;
+    }
+
+    const savedId = await saveDraft({ skipRedirect: true });
+    if (!savedId) return;
+    router.push(`/dashboard/profiles/${savedId}/preview`);
+  }
+
   function addPublicationRow() {
     setPublications((prev) => [...prev, { name: "", link: "" }]);
   }
@@ -625,12 +638,24 @@ export function DoctorProfileForm({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {profileId && (
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/dashboard/profiles/${profileId}/preview`}>
-                <Eye className="h-4 w-4" /> Preview Profile
-              </Link>
+          {canEdit ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handlePreviewProfile()}
+              disabled={saving || submitting || uploadingPhoto}
+            >
+              <Eye className="h-4 w-4" /> Preview Profile
             </Button>
+          ) : (
+            profileId && (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/dashboard/profiles/${profileId}/preview`}>
+                  <Eye className="h-4 w-4" /> Preview Profile
+                </Link>
+              </Button>
+            )
           )}
           {canEdit && (
             <>
@@ -1502,12 +1527,23 @@ export function DoctorProfileForm({
           </label>
 
           <div className="flex flex-wrap items-center justify-end gap-3">
-            {profileId && (
-              <Button asChild variant="outline">
-                <Link href={`/dashboard/profiles/${profileId}/preview`}>
-                  <Eye className="h-4 w-4" /> Preview Profile
-                </Link>
+            {canEdit ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void handlePreviewProfile()}
+                disabled={saving || submitting || uploadingPhoto}
+              >
+                <Eye className="h-4 w-4" /> Preview Profile
               </Button>
+            ) : (
+              profileId && (
+                <Button asChild variant="outline">
+                  <Link href={`/dashboard/profiles/${profileId}/preview`}>
+                    <Eye className="h-4 w-4" /> Preview Profile
+                  </Link>
+                </Button>
+              )
             )}
             {canEdit && (
               <>
