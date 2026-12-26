@@ -78,12 +78,21 @@ export async function POST(
       );
     }
     if (authorCheck?.author_id) {
-      const authorEntitlement = await getUserAccountEntitlement(authorCheck.author_id, {
-        client: db,
-      });
-      if (!authorEntitlement.canReceivePublicReviews) {
+      const [authorEntitlement, viewerEntitlement] = await Promise.all([
+        getUserAccountEntitlement(authorCheck.author_id, { client: db }),
+        getUserAccountEntitlement(ctx.userId, {
+          client: db,
+          isEditorialStaff: ctx.isEditorialStaff,
+          isAdmin: ctx.isAdmin,
+        }),
+      ]);
+      if (
+        !authorEntitlement.canReceivePublicReviews &&
+        !viewerEntitlement.isPremiumActive &&
+        !viewerEntitlement.isEditorialStaff
+      ) {
         return NextResponse.json(
-          { error: "Public ratings and reviews are not enabled on Individual Free accounts." },
+          { error: "Public ratings and reviews require an active Paid / Premium plan." },
           { status: 403 }
         );
       }

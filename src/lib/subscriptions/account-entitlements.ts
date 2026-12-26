@@ -402,6 +402,7 @@ export async function getUserAccountEntitlement(
 
   const [
     userProfileRes,
+    rolesRes,
     authorRowRes,
     artSubsRes,
     legacySubsRes,
@@ -412,6 +413,10 @@ export async function getUserAccountEntitlement(
     safeLookup(
       () => db.from("user_profiles").select("*").eq("id", userId).maybeSingle(),
       null
+    ),
+    safeLookup(
+      () => db.from("user_roles").select("role").eq("user_id", userId),
+      []
     ),
     safeLookup(
       () =>
@@ -466,6 +471,14 @@ export async function getUserAccountEntitlement(
       : Promise.resolve({ data: { user: null } }),
   ]);
 
+  const roleList = (rolesRes.data ?? []).map((r) =>
+    String((r as { role?: string }).role ?? "")
+  );
+  const resolvedIsAdmin =
+    isAdmin || roleList.includes("admin") || roleList.includes("super_admin");
+  const resolvedIsEditorialStaff =
+    isEditorialStaff || resolvedIsAdmin || roleList.includes("editor");
+
   const userProfile = userProfileRes.data as { account_type?: string } | null;
   const authUser = authUserRes?.data?.user;
   const authMetaType =
@@ -514,8 +527,8 @@ export async function getUserAccountEntitlement(
   return computeEntitlementFromState({
     userId,
     accountType,
-    isEditorialStaff,
-    isAdmin,
+    isEditorialStaff: resolvedIsEditorialStaff,
+    isAdmin: resolvedIsAdmin,
     isApprovedExternalAuthor,
     isSuspendedAuthor,
     articleSubscriptions: artSubs,
@@ -606,6 +619,48 @@ export async function getPublicProfileEntitlementStatus(params: {
       canDisplayPremiumContact: false,
       canReceivePublicReviews: accountType === "business",
     };
+  }
+}
+
+export async function getViewerProfileReviewEligibility(params: {
+  profileId: string;
+  userId?: string | null;
+  isEditorialStaff?: boolean;
+  isAdmin?: boolean;
+}): Promise<{ isOwnProfile: boolean; canSubmitPaidReview: boolean }> {
+  if (!params.userId || !isSupabaseConfigured()) {
+    return { isOwnProfile: false, canSubmitPaidReview: false };
+  }
+
+  let db: SupabaseClient;
+  try {
+    db = process.env.SUPABASE_SERVICE_ROLE_KEY ? createAdminClient() : await createClient();
+  } catch {
+    db = await createClient();
+  }
+
+  try {
+    const [{ data: ownerRow }, viewerEnt] = await Promise.all([
+      db
+        .from("profiles")
+        .select("owner_user_id")
+        .eq("id", params.profileId)
+        .maybeSingle(),
+      getUserAccountEntitlement(params.userId, {
+        client: db,
+        isEditorialStaff: params.isEditorialStaff,
+        isAdmin: params.isAdmin,
+      }),
+    ]);
+
+    return {
+      isOwnProfile: Boolean(
+        (ownerRow as { owner_user_id?: string } | null)?.owner_user_id === params.userId
+      ),
+      canSubmitPaidReview: Boolean(viewerEnt.isPremiumActive),
+    };
+  } catch {
+    return { isOwnProfile: false, canSubmitPaidReview: false };
   }
 }
 

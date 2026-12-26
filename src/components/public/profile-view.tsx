@@ -20,6 +20,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ContactTrackLink } from "@/components/public/contact-track-link";
+import { ProfileReviewsSection } from "@/components/public/profile-reviews-section";
 import { MemberAvatar } from "@/components/shared/member-avatar";
 import { extractDoctorViewData } from "@/lib/profiles/doctor";
 import { extractIndividualViewData } from "@/lib/profiles/individual";
@@ -32,6 +33,7 @@ import type {
   ProfileFieldValue,
   ProfileMedia,
   ProfileSection,
+  PublicProfileReview,
 } from "@/types/database";
 
 interface PublicProfileViewProps {
@@ -45,6 +47,13 @@ interface PublicProfileViewProps {
   accountType?: AccountType;
   isPremiumActive?: boolean;
   onContactTrackProfileId?: string;
+  profileReviews?: {
+    isAuthenticated: boolean;
+    isOwnProfile: boolean;
+    canSubmitPaidReview: boolean;
+    initialReviews: PublicProfileReview[];
+    initialMyReview?: PublicProfileReview | null;
+  };
 }
 
 function buildWhatsappHref(raw?: string): string | null {
@@ -66,6 +75,7 @@ export function PublicProfileView({
   canDisplayPremiumContact = true,
   accountType,
   isPremiumActive = false,
+  profileReviews,
 }: PublicProfileViewProps) {
   const safeCoverUrl = sanitizeExternalUrl(profile.cover_url);
   const safeWebsite = canDisplayPremiumContact ? sanitizeExternalUrl(profile.website_url) : null;
@@ -1079,6 +1089,19 @@ export function PublicProfileView({
             </Card>
           </div>
         </div>
+
+        {!isPreview && profileReviews && (
+          <ProfileReviewsSection
+            profileId={profile.id}
+            profileSlug={profile.slug}
+            profileName={profile.display_name}
+            isAuthenticated={profileReviews.isAuthenticated}
+            isOwnProfile={profileReviews.isOwnProfile}
+            canSubmitPaidReview={profileReviews.canSubmitPaidReview}
+            initialReviews={profileReviews.initialReviews}
+            initialMyReview={profileReviews.initialMyReview}
+          />
+        )}
       </div>
     </div>
   );

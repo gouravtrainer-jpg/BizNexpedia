@@ -74,19 +74,33 @@ export default async function PublicArticleDetailPage({
   if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
     try {
       const admin = createAdminClient();
-      const { data: ownerRow } = await admin
-        .from("articles")
-        .select("author_id")
-        .eq("id", article.id)
-        .maybeSingle();
+      const [{ data: ownerRow }, viewerEnt] = await Promise.all([
+        admin
+          .from("articles")
+          .select("author_id")
+          .eq("id", article.id)
+          .maybeSingle(),
+        ctx?.userId
+          ? getUserAccountEntitlement(ctx.userId, {
+              client: admin,
+              isEditorialStaff: ctx.isEditorialStaff,
+              isAdmin: ctx.isAdmin,
+            })
+          : Promise.resolve(null),
+      ]);
       if (ownerRow?.author_id) {
         isOwnArticle = Boolean(ctx?.userId && ownerRow.author_id === ctx.userId);
         const authorEnt = await getUserAccountEntitlement(ownerRow.author_id, {
           client: admin,
         });
-        reviewsAllowed = authorEnt.canReceivePublicReviews;
         authorAccountType = authorEnt.accountType;
         authorIsPremiumActive = authorEnt.isPremiumActive;
+        reviewsAllowed =
+          authorEnt.canReceivePublicReviews ||
+          Boolean(viewerEnt?.isPremiumActive) ||
+          Boolean(viewerEnt?.isEditorialStaff);
+      } else if (viewerEnt) {
+        reviewsAllowed = viewerEnt.isPremiumActive || viewerEnt.isEditorialStaff;
       }
     } catch {
       isOwnArticle = false;

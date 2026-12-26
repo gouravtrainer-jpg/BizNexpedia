@@ -325,6 +325,17 @@ export type PublicProfileSummary = Pick<
   category?: Pick<Category, "id" | "slug" | "name" | "singular_name" | "icon" | "id_prefix">;
 };
 
+export interface PublicProfileReview {
+  id: string;
+  profile_id: string;
+  rating: number;
+  title: string;
+  body: string;
+  status: "pending" | "approved" | "rejected";
+  created_at: string;
+  updated_at: string;
+}
+
 export interface UserProfile {
   id: string;
   full_name: string;

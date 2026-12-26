@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUserContext } from "@/lib/auth/rbac";
 import {
   getPublicProfileEntitlementStatus,
+  getViewerProfileReviewEligibility,
   redactPublicProfileForEntitlement,
 } from "@/lib/subscriptions/account-entitlements";
 import { isSupabaseConfigured } from "@/lib/utils";
@@ -15,6 +17,7 @@ import type {
   ProfileFieldValue,
   ProfileMedia,
   ProfileSection,
+  PublicProfileReview,
 } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -115,6 +118,53 @@ export default async function PublicProfileDetailPage({
   }
 
   const { profile, category, fieldValues, sections, media } = data;
+  const ctx = await getCurrentUserContext();
+  const ssrSupabase = await createClient();
+
+  let isOwnProfile = false;
+  let canSubmitPaidReview = false;
+  let initialReviews: PublicProfileReview[] = [];
+  let initialMyReview: PublicProfileReview | null = null;
+
+  try {
+    const [{ data: rpcReviews }, ownRowRes] = await Promise.all([
+      ssrSupabase.rpc("get_public_reviews", {
+        p_profile_id: profile.id,
+        p_limit: 50,
+        p_offset: 0,
+      }),
+      ctx?.userId
+        ? ssrSupabase
+            .from("reviews")
+            .select("id, profile_id, rating, title, body, status, created_at, updated_at")
+            .eq("profile_id", profile.id)
+            .eq("author_user_id", ctx.userId)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+
+    initialReviews = ((rpcReviews as PublicProfileReview[] | null) ?? []).map((r) => ({
+      ...r,
+      rating: Number(r.rating),
+    }));
+    initialMyReview = (ownRowRes?.data as PublicProfileReview | null) ?? null;
+
+    if (ctx?.userId) {
+      const eligibility = await getViewerProfileReviewEligibility({
+        profileId: profile.id,
+        userId: ctx.userId,
+        isEditorialStaff: ctx.isEditorialStaff,
+        isAdmin: ctx.isAdmin,
+      });
+      isOwnProfile = eligibility.isOwnProfile;
+      canSubmitPaidReview = eligibility.canSubmitPaidReview;
+    }
+  } catch {
+    initialReviews = [];
+  }
+
   const entitlement = await getPublicProfileEntitlementStatus({
     profileId: profile.id,
     categorySlug: category?.slug,
@@ -169,6 +219,13 @@ export default async function PublicProfileDetailPage({
         canDisplayPremiumContact={entitlement.canDisplayPremiumContact}
         accountType={entitlement.accountType}
         isPremiumActive={entitlement.isPremiumActive}
+        profileReviews={{
+          isAuthenticated: Boolean(ctx),
+          isOwnProfile,
+          canSubmitPaidReview,
+          initialReviews,
+          initialMyReview,
+        }}
       />
     </>
   );

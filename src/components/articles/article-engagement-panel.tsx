@@ -589,8 +589,16 @@ export function ArticleEngagementPanel({
           )}
 
           {!reviewsAllowed ? (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
-              Public star ratings and written reviews are disabled for Individual Free entries without an active Premium plan.
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+              <span>
+                Public star ratings and written reviews on this entry require an active Paid / Premium plan.
+              </span>
+              <Link
+                href="/pricing"
+                className="font-semibold text-royal-600 hover:underline"
+              >
+                Upgrade Plan
+              </Link>
             </div>
           ) : isOwnArticle ? (
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
