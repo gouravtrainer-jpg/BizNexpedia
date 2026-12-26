@@ -7,6 +7,7 @@
 
 ## 1. Resolved Items
 - **Database Migration (`202612270001_individual_profile_enhancement.sql`):** Applied & verified on `kgqkvetdhtvlkvktdind` (`20261226203207`, `15/15` migrations live, `27` IND fields active, existing data & RLS preserved).
+- **GitHub Sync & Live Hostinger Rollout (`c124bcd`):** Committed & pushed cleanly to `origin/main` (`c124bcd087a6482711153667fe595cdc91debc09`), and Hostinger live site rebuilt cleanly (`https://biznexpedia.com/profiles/vaibhav-gadhave-734518` renders enhanced `IND` UI markers; all `17` live routes & `/api/health` return `200`).
 
 ---
 

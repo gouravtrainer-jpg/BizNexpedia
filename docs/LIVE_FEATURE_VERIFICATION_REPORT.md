@@ -1,8 +1,8 @@
 # BizNexpedia — Live Feature Verification Report
 
-- **Date:** 2026-12-26
+- **Date:** 2026-12-27 02:09 IST
 - **Target URL:** `https://biznexpedia.com`
-- **Live Release Verified:** `b29fc9f`
+- **Live Release Verified:** `c124bcd` *(verified live after Hostinger rebuilt from `origin/main` — `/profiles/vaibhav-gadhave-734518` renders enhanced IND sections `"Core Skills"` / `"Specialization & Skills"`)*
 - **Verification Scope:** Honest accounting separating **live production observations** (HTTP requests + Supabase read-only queries/advisors) from **mocked/local Vitest verification** and **blocked interactive browser/authenticated production tests**.
 
 ---
@@ -16,7 +16,8 @@
 | `GET /explore` | `200 OK` | **PASS** | Renders directory & Doctor filter presence |
 | `GET /categories/individual`, `/business`, `/brand`, `/organisation`, `/institution`, `/doctor` | `200 OK` (all 6) | **PASS** | All six categories serve live HTTP `200` |
 | `GET /api/categories` | `200 OK` | **PASS** | Returns active categories JSON including `"doctor"` |
-| `GET /profiles/vaibhav-gadhave-734518` (`IND`) & `/profiles/shridha-brandlift-technologies-1871ac` (`BRD`) | `200 OK` | **PASS** | Existing published public profiles load cleanly |
+| `GET /profiles/vaibhav-gadhave-734518` (`IND`) & `/profiles/shridha-brandlift-technologies-1871ac` (`BRD`) | `200 OK` | **PASS** | Live `Vaibhav Gadhave` page renders enhanced IND `PublicProfileView` cards (`MATCHED_IND_SSR=True`) from `c124bcd` |
+| `GET /api/profiles` & `GET /api/cron/subscriptions` (unauthenticated) | `401 Unauthorized` | **PASS** | Protected API and cron bearer endpoints block unauthenticated requests |
 | `GET /articles` & `GET /api/articles` | `200 OK` | **PASS** | Articles listing & JSON feed load cleanly |
 | `GET /pricing`, `/contact`, `/about`, `/privacy`, `/terms`, `/services` | `200 OK` (all 6) | **PASS** | Public informational, legal, and contact pages load cleanly |
 | `GET /auth/login` & `GET /auth/register` | `200 OK` | **PASS** | Pages load cleanly; zero `localhost:3000` or `0.0.0.0` strings in SSR output |
@@ -41,7 +42,8 @@
 
 | Feature Area | Live Production Status | Local / Automated Status | Notes |
 |---|---|---|---|
-| `IND`, `BIZ`, `BRD`, `ORG`, `INS` category pages & existing live `IND`/`BRD` profiles | **PASS** | **PASS** | All 5 category pages + 2 existing published profiles return `200` |
+| **Individual (`IND`) Enhancement & Migration** (`202612270001` / `20261226203207`) | **PASS** (`15/15` migrations, `27` `IND` fields, live `Vaibhav Gadhave` renders cleanly) / **NOT TESTED** (Interactive QA login/submit) | **PASS** (`6/6` tests in `tests/individual-profile.test.ts`) | Verified all 27 IND fields in live DB, `get_public_profiles()` JSON search, live SSR IND rendering, and full 8-section local test suite; interactive authenticated browser E2E awaits QA account |
+| `IND`, `BIZ`, `BRD`, `ORG`, `INS` category pages & existing live `IND`/`BRD` profiles | **PASS** | **PASS** | All 5 category pages + `/categories/doctor` + `/about`, `/privacy`, `/terms`, `/pricing`, `/contact` return live HTTP `200` |
 | Trainer / Teacher separation & `Doctor` isolation | **NOT TESTED** (live UI) | **PASS** (`tests/doctor-profile.test.ts`) | Verified form HTML excludes Trainer/Teacher and preserves all 5 legacy categories |
 | Article authoring, editorial moderation, comments, reviews, revisions | **NOT TESTED** (live UI) | **PASS** (`tests/articles-*.test.ts`, `stabilization-regression.test.ts`) | Public `/articles` & `/api/articles` return `200`; write flows verified only via mocked tests |
 | Profile correction requests & post-approval staged edits | **NOT TESTED** (live UI) | **PASS** (`tests/profile-edit-requests.test.ts`) | Verified in code & mocked tests |

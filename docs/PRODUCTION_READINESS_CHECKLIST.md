@@ -10,7 +10,7 @@ Legend: **PASS** (verified), **BLOCKED** (requires external action/approval), **
 - [x] **PASS** — Automated test suite (`npm test`) passes (`28` files, `136/136` tests with mocked external services).
 - [x] **PASS** — Production build (`npm run build`) succeeds (`45/45` static pages, middleware `96.3 kB`, zero TypeScript/ESLint errors).
 - [x] **PASS** — Local production server (`next start -p 3107`) verified cleanly (`Ready in 2.4s`; `/about`, `/contact`, `/privacy`, `/terms`, `/auth/login`, `/robots.txt` `200`; `/dashboard` & `/admin` `307`; `/api/profiles` `401`).
-- [ ] **BLOCKED (Backup Gate & Push Access)** — Release `b29fc9f` is live on `origin/main` and Hostinger, while local fixes `INT-01`, `INT-02`, the complete `IND` Profile Enhancement + `202612270001_individual_profile_enhancement.sql`, and updated docs remain uncommitted until the Phase 1 database backup gate is resolved.
+- [x] **PASS** — GitHub `origin/main` pushed at **`c124bcd`** and Hostinger Node.js rebuilt live (`https://biznexpedia.com/profiles/vaibhav-gadhave-734518` serves new IND `PublicProfileView`; `GET /api/health` `200` `ok=true`, `databaseReachable=true`).
 
 ## 2. Database Readiness (`kgqkvetdhtvlkvktdind`)
 - [x] **PASS** — Project `Nexpediawebsite` (`ap-south-1`, PG `17.12.0.002`) is `ACTIVE_HEALTHY`; all `43` `public` tables have RLS enabled.
