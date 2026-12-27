@@ -1,13 +1,13 @@
 # BizNexpedia — Remaining Blockers & Manual Actions
 
-- **Updated:** 2026-12-27 16:33 IST
+- **Updated:** 2026-12-27 16:56 IST
 - **Project:** BizNexpedia (`https://biznexpedia.com`, `kgqkvetdhtvlkvktdind`)
 
 ---
 
 ## 1. Completed Release Actions (Brand `BRD`)
 - **Database Migration (`202612280001_brand_profile_enhancement.sql`):** Applied & verified live on `kgqkvetdhtvlkvktdind` at version `20261227111131` (`16/16` migrations applied under explicit owner backup waiver; `33` Brand fields `1..33`, `0` duplicates, `Shridha BrandLift Technologies` intact, `43/43` RLS tables, `10` storage policies, `0` new advisor warnings).
-- **Local Verification (`30` test files / `146` tests):** `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` (`45/45` pages), and local `next start` route verification all passed before commit & push to `origin/main`.
+- **Local Verification (`30` test files / `146` tests):** `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` (`45/45` pages) passed cleanly; commit `8ebff26` pushed to `origin/main` and verified live on `https://biznexpedia.com` (`BRAND_NEW_UI=True`, `EXPLORE_NEW_UI=True`, `/api/health` `200`, `GOOGLE_ENABLED=True`).
 
 ---
 

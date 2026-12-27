@@ -9,8 +9,7 @@
 
 ## Current Deployment Status
 1. **Supabase Production (`kgqkvetdhtvlkvktdind`):** All **`16/16`** migrations live (`20261216233556_initial_schema` through `20261227111131_202612280001_brand_profile_enhancement`), preserving `IND` (`27`), `BIZ` (`6`), `BRD` (`33`), `ORG` (`5`), `INS` (`5`), and `DOC` (`15`), `43/43` RLS tables, `10` storage policies, and `get_public_profiles()`.
-2. **GitHub `origin/main` & Release Sync:** Committing & pushing verified Brand (`BRD`) enhancement (`BRD-01`, `30` test files / `146` tests green, `45/45` build pages clean) to `origin/main`.
-3. **Hostinger Node.js:** Serves `https://biznexpedia.com` (`GET /api/health` returns `200`, `databaseReachable: true`, `paymentMode: "manual"`, `emailConfigured: true`, `cronConfigured: true`). Rebuild/redeploy on Hostinger after `origin/main` push completes.
+2. **GitHub `origin/main` & Hostinger Live Rollout (`8ebff26`):** Brand (`BRD-01`) application release pushed to `origin/main` (`8ebff262e6c46506244758a41730ce5be0cc9a20`) and **verified live on Hostinger** (`https://biznexpedia.com` serves new Brand & Explore UI markers; `GET /api/health` returns `200`, `databaseReachable: true`, `paymentMode: "manual"`, `emailConfigured: true`, `cronConfigured: true`, `GOOGLE_ENABLED=True`).
 
 ---
 

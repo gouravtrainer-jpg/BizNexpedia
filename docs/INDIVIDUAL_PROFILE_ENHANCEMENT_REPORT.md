@@ -3,7 +3,7 @@
 - **Date:** 2026-12-27
 - **Specification Source:** `BizNexPedia_Individual_Profile_Enhancement-1.docx`
 - **Target Category:** `individual` (`IND`, preserved strictly separate from `doctor` / `DOC`, `BIZ`, `BRD`, `ORG`, `INS`)
-- **Production Database Status:** Migration `202612270001_individual_profile_enhancement.sql` **APPLIED & VERIFIED** on `kgqkvetdhtvlkvktdind` (`20261226203207`, explicit backup waiver granted). All `27` `IND` fields (`6` legacy + `21` enhanced), all `6` categories (`63` fields total), `43/43` RLS tables, existing `IND` profile, and `get_public_profiles()` verified live.
+- **Production Database Status:** Migration `202612270001_individual_profile_enhancement.sql` **APPLIED & VERIFIED** on `kgqkvetdhtvlkvktdind` (`20261226203207`, explicit backup waiver granted). Subsequent Brand enhancement (`202612280001` at `20261227111131`, Hostinger release `8ebff26`) preserved all `27` `IND` fields, `2` active `IND` profiles, Trainer/Teacher separation from `DOC`, and live `https://biznexpedia.com/profiles/vaibhav-gadhave-734518` (`200`).
 
 ---
 

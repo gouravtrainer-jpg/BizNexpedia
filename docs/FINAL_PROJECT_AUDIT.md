@@ -1,7 +1,7 @@
 # BizNexpedia — Final Project Audit
 
 - **Project:** BizNexpedia (`https://biznexpedia.com`)
-- **Repository:** `https://github.com/gouravtrainer-jpg/BizNexpedia.git` (`main`, remote commit `0b5d6fa517b60d4fe8a1864ba25bed10ee7ef3b2`)
+- **Repository:** `https://github.com/gouravtrainer-jpg/BizNexpedia.git` (`main`, live deployed commit `8ebff262e6c46506244758a41730ce5be0cc9a20`)
 - **Supabase Project:** `Nexpediawebsite` (`kgqkvetdhtvlkvktdind`, `ap-south-1`, PostgreSQL `17.12.0.002`)
 - **Hosting Target:** Hostinger Managed Node.js (`engines.node >= 22.0.0`, Next.js `15.5.31`, React `19`, TypeScript)
 - **Audit Date:** 2026-12-27
@@ -32,7 +32,7 @@
 | `INT-01` | **LOW-MEDIUM** | **FIXED (Local working tree)** | Always render **Preview Profile** alongside **Save Draft** & **Submit for Review** in `DoctorProfileForm`, save valid edits before previewing, and halt navigation (`if (!savedId) return`) when draft validation/save fails. |
 | `INT-02` | **LOW-MEDIUM** | **FIXED (Local working tree)** | Updated `getUserAccountEntitlement()` fallback inference to classify metadata-less `doctor`-only owners as `"individual"` consistently with `inferAccountTypeFromCategorySlug()`. |
 | `IND-01` | **FEATURE** | **LIVE (`0b5d6fa` / `20261226203207`)** | Completed 8-section **Individual (`IND`)** profile enhancement (`src/lib/profiles/individual.ts`, `src/components/forms/individual-profile-form.tsx`, `PublicProfileView`, Admin review card, API normalization/submit validation, and `202612270001_individual_profile_enhancement.sql` live on `kgqkvetdhtvlkvktdind`) while keeping `BIZ`/`BRD`/`ORG`/`INS`/`DOC` untouched. |
-| `BRD-01` | **FEATURE** | **DB APPLIED (`20261227111131`) & PUSHING TO `main`** | Completed 7-section **Brand (`BRD`)** profile enhancement (`src/lib/profiles/brand.ts`, `src/components/forms/brand-profile-form.tsx`, `PublicProfileView`, Admin Brand review card, `getLatestProfileVerifiedDate`, SEO metadata wiring, API normalization/submit validation, `202612280001_brand_profile_enhancement.sql` live on `kgqkvetdhtvlkvktdind` with `33` Brand fields, `supabase/seed.sql`, `tests/brand-profile.test.ts`). |
+| `BRD-01` | **FEATURE** | **LIVE (`8ebff26` / `20261227111131`)** | Completed 7-section **Brand (`BRD`)** profile enhancement (`src/lib/profiles/brand.ts`, `src/components/forms/brand-profile-form.tsx`, `PublicProfileView`, Admin Brand review card, `getLatestProfileVerifiedDate`, SEO metadata wiring, API normalization/submit validation, `202612280001_brand_profile_enhancement.sql` live on `kgqkvetdhtvlkvktdind` with `33` Brand fields, `supabase/seed.sql`, `tests/brand-profile.test.ts`), deployed on Hostinger (`https://biznexpedia.com/profiles/shridha-brandlift-technologies-1871ac` & `/explore` verified live). |
 | `AUTH-01` | **MEDIUM** | **BLOCKED (Manual Dashboard)** | Enable **Leaked Password Protection** (`auth_leaked_password_protection` `WARN`) and confirm Google OAuth Site/Redirect URLs in Supabase Dashboard. |
 | `DB-LINT-03` | **LOW** | **INVESTIGATED (Awaiting Approval if Desired)** | `public.user_profiles` `Users insert own profile row` policy wraps `(SELECT (auth.jwt() ->> 'email'))` instead of `((SELECT auth.jwt()) ->> 'email')` (`Lint 0003` on single-row `INSERT`). Can be optimized cleanly with zero access/regression risk; unapplied pending explicit DB approval. |
 | `QA-LIVE-01` | **MEDIUM** | **BLOCKED / NOT TESTED** | Live interactive browser / authenticated E2E tests on `https://biznexpedia.com` require enabling Chrome remote debugging or running manual QA with a dedicated test account. |
@@ -53,6 +53,6 @@
 ---
 
 ## 4. Remaining Manual Actions
-1. **Hostinger Redeploy:** Trigger/verify Hostinger Node.js 22 deployment after pushing `origin/main` (preserving `PAYMENT_MODE=manual` and existing production env vars).
-2. **Supabase Dashboard:** Enable **Leaked Password Protection** (`auth_leaked_password_protection`), verify Google OAuth Site/Redirect URLs, and periodically export manual `pg_dump` backups (Free plan shows `No backups`).
-3. **Live Authenticated E2E QA (`QA-LIVE-01`):** Run an authenticated smoke pass with a dedicated QA account across Google OAuth, Brand (`BRD`) 7-section creation/upload/preview/approval, plus `IND`, `DOC`, `BIZ`, `ORG`, `INS`, Articles, and Manual Payment flows.
+1. **Supabase Dashboard (`AUTH-01`):** Enable **Leaked Password Protection** (`auth_leaked_password_protection`), confirm Password length `>= 8` with complexity, verify Google OAuth Site/Redirect URLs, and periodically export manual `pg_dump` backups (Free plan shows `No backups`).
+2. **Hostinger hPanel Logs (`QA-LIVE-01`):** Inspect Node.js runtime/cron logs (`GET /api/cron/subscriptions`) and preserve `PAYMENT_MODE=manual`.
+3. **Live Authenticated E2E QA (`QA-LIVE-01`):** Run an authenticated smoke pass with dedicated contributor & admin QA accounts across Google OAuth, Brand (`BRD`) 7-section creation/upload/preview/approval, plus `IND`, `DOC`, `BIZ`, `ORG`, `INS`, Articles, and Manual Payment flows.

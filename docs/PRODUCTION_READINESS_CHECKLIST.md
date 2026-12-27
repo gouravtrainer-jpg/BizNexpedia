@@ -10,7 +10,7 @@ Legend: **PASS** (verified), **BLOCKED** (requires external action/approval), **
 - [x] **PASS** — Automated test suite (`npm test`) passes (`30` files, `146/146` tests with mocked external services), including `tests/brand-profile.test.ts` (`6/6`).
 - [x] **PASS** — Production build (`npm run build`) succeeds (`45/45` static pages, middleware `96.3 kB`, zero TypeScript/ESLint errors).
 - [x] **PASS** — Local production server (`next start -p 3108`) verified cleanly (`Ready in 1230ms`; `/about`, `/contact`, `/privacy`, `/terms`, `/auth/login`, `/robots.txt` `200`; `/dashboard` & `/admin` `307`; `/api/profiles` `401`).
-- [ ] **READY TO PUSH** — Brand (`BRD`) enhancement (`BRD-01`) commit & `origin/main` push (`0b5d6fa` live on Hostinger prior baseline).
+- [x] **PASS** — Brand (`BRD`) enhancement (`BRD-01`) pushed at **`8ebff26`** and **verified live on Hostinger** (`https://biznexpedia.com/profiles/shridha-brandlift-technologies-1871ac` renders `Brand Identity & Story` + `Products, Services & Market Presence`, `/explore` renders `Brand USP`, `/api/health` returns `200`).
 
 ## 2. Database Readiness (`kgqkvetdhtvlkvktdind`)
 - [x] **PASS** — Project `Nexpediawebsite` (`ap-south-1`, PG `17.12.0.002`) is `ACTIVE_HEALTHY`; all `43` `public` tables have RLS enabled.

@@ -1,7 +1,7 @@
 # BizNexpedia — Final Test & Verification Report
 
 - **Date:** 2026-12-27
-- **Live Remote Commit:** `0b5d6fa517b60d4fe8a1864ba25bed10ee7ef3b2` (plus uncommitted local Brand Profile Enhancement `BRD-01` + `202612280001_brand_profile_enhancement.sql` + regression tests)
+- **Live Deployed Release:** `8ebff262e6c46506244758a41730ce5be0cc9a20` (Brand Profile Enhancement `BRD-01` live on Hostinger; subsequent doc sync preserves exact app build)
 - **Target Project:** `kgqkvetdhtvlkvktdind` / `https://biznexpedia.com`
 
 ---
@@ -32,9 +32,10 @@ Executed inside Standard Sandbox Mode (outbound network disabled):
 
 ## 3. Live Production Verification (`https://biznexpedia.com` & `kgqkvetdhtvlkvktdind`)
 
-Executed read-only against live Hostinger deployment (`0b5d6fa`, `2026-12-27 16:33 IST`) and live Supabase (`kgqkvetdhtvlkvktdind`):
+Executed read-only against live Hostinger deployment (`8ebff26`, `2026-12-27 16:56 IST`) and live Supabase (`kgqkvetdhtvlkvktdind`):
 - **`GET https://biznexpedia.com/api/health`:** **200 PASS** (`ok: true`, `databaseConfigured: true`, `databaseReachable: true`, `emailConfigured: true`, `cronConfigured: true`, `paymentMode: "manual"`, `razorpayConfigured: false`, `webhookConfigured: false`, `rateLimitBackend: "supabase_postgres"`).
-- **Live Brand & Guard Baseline (`0b5d6fa`):** **PASS** — `GET /`, `/categories/brand`, `/explore?category=brand`, `/profiles/shridha-brandlift-technologies-1871ac`, `/sitemap.xml`, `/robots.txt` return `200`; `/dashboard`, `/admin`, `/dashboard/profiles/new` return `307`; `/api/profiles` returns `401`.
+- **Live `8ebff26` Rollout & Public Routes:** **PASS** — `GET /`, `/explore` (`EXPLORE_NEW_UI=True`), `/categories/individual`, `/categories/business`, `/categories/brand`, `/categories/organisation`, `/categories/institution`, `/categories/doctor`, `/profiles/vaibhav-gadhave-734518` (`IND`), `/profiles/shridha-brandlift-technologies-1871ac` (`BRAND_NEW_UI=True`, `Products, Services &amp; Market Presence`, preserved `parent_company`/`brand_category`/`distribution_channels`, no `Last Verified` leak), `/articles`, `/articles/how-indias-nep-is-reshaping-higher-education`, `/pricing`, `/contact`, `/auth/login`, `/sitemap.xml`, `/robots.txt` all return `200`; `/dashboard` & `/admin` return `307`; `/api/profiles` returns `401`.
+- **Live Supabase Auth Settings (`/auth/v1/settings` + `get_advisors`):** Confirmed `GOOGLE_ENABLED=True`, `AUTH_DISABLE_SIGNUP=False`, `AUTH_MAILER_AUTOCONFIRM=False`; `auth_leaked_password_protection` remains `WARN` (disabled).
 - **Live Supabase Post-Migration Parity (`kgqkvetdhtvlkvktdind`):** **PASS** (`16/16` migrations applied through `202612280001_brand_profile_enhancement` at `20261227111131`, `43/43` `public` tables with RLS enabled, `6` categories [`IND=27`, `BIZ=6`, `BRD=33`, `ORG=5`, `INS=5`, `DOC=15`; `0` duplicate fields], `10` storage policies, live Brand `Shridha BrandLift Technologies` `dd3c403f-d1e9-4782-ada9-1373c70d3544` intact with `5` populated fields, `get_public_profiles()` executable & tested, and zero new security/performance warnings).
 
 ---

@@ -1,7 +1,7 @@
 # BizNexpedia — Brand (`BRD`) Profile Enhancement Report
 
 - **Date:** 2026-12-27
-- **Repository Baseline:** `origin/main` (`0b5d6fa517b60d4fe8a1864ba25bed10ee7ef3b2`)
+- **Repository Baseline:** `origin/main` (deployed commit `8ebff262e6c46506244758a41730ce5be0cc9a20`)
 - **Supabase Target:** `Nexpediawebsite` (`kgqkvetdhtvlkvktdind`, `ap-south-1`, PostgreSQL `17.12.0.002`)
 - **Reference Specification:** `BizNexPedia_Brand_Category_Audit (1).docx`
 
@@ -43,4 +43,4 @@
 ## 3. Production Migration & Release Status
 
 1. **Brand Database Migration (`kgqkvetdhtvlkvktdind`):** **APPLIED & VERIFIED** (`20261227111131`, `16/16` migrations applied under explicit owner backup waiver). Confirmed `33` Brand fields (`sort_order 1..33`, `0` duplicate fields), `6` active categories (`IND=27, BIZ=6, BRD=33, ORG=5, INS=5, DOC=15`), `43/43` RLS tables, `10` storage policies, `Shridha BrandLift Technologies` (`dd3c403f-d1e9-4782-ada9-1373c70d3544`) intact, `get_public_profiles()` executable & verified, and zero new security/performance warnings.
-2. **GitHub Push & Hostinger Deployment:** Committing and pushing verified Brand release (`BRD-01`) to `origin/main` for Hostinger Managed Node.js 22 deployment (`PAYMENT_MODE=manual`).
+2. **GitHub Push & Hostinger Deployment:** Pushed verified Brand release (`BRD-01`) as commit `8ebff26` to `origin/main` and confirmed live deployment on `https://biznexpedia.com` (`https://biznexpedia.com/profiles/shridha-brandlift-technologies-1871ac` serves the new 7-section `PublicProfileView`, `/explore` renders `Brand USP`, and `/api/health` returns `200`).
