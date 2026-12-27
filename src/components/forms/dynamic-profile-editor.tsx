@@ -28,6 +28,7 @@ import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-request
 import { getCategoryMetaBySlug } from "@/lib/data/categories";
 import { DoctorProfileForm } from "@/components/forms/doctor-profile-form";
 import { IndividualProfileForm } from "@/components/forms/individual-profile-form";
+import { BrandProfileForm } from "@/components/forms/brand-profile-form";
 import { ProfileEditRequestControls } from "@/components/dashboard/profile-edit-request-controls";
 import { SearchableCombobox } from "@/components/ui/searchable-combobox";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,7 @@ interface EditorProps {
   correctionNotes?: CorrectionNote[];
   latestEditRequest?: ProfileEditRequestRecord | null;
   editRequestHistory?: ProfileEditRequestRecord[];
+  lastVerifiedDate?: string | null;
 }
 
 export function DynamicProfileEditor({
@@ -71,6 +73,7 @@ export function DynamicProfileEditor({
   correctionNotes = [],
   latestEditRequest = null,
   editRequestHistory = [],
+  lastVerifiedDate = null,
 }: EditorProps) {
   const router = useRouter();
   const isEditing = Boolean(initialProfile);
@@ -868,6 +871,28 @@ export function DynamicProfileEditor({
         correctionNotes={correctionNotes}
         latestEditRequest={latestEditRequest}
         editRequestHistory={editRequestHistory}
+      />
+    );
+  }
+
+  if (selectedCategory?.slug === "brand") {
+    const enhancementFieldsInDb = activeFields.some(
+      (f) => f.field_key === "legal_company_name"
+    );
+    return (
+      <BrandProfileForm
+        categories={effectiveCategories}
+        brandCategoryId={selectedCategory.id}
+        enhancementFieldsInDb={enhancementFieldsInDb}
+        onSelectCategoryId={(nextId) => setCategoryId(nextId)}
+        initialProfile={initialProfile}
+        initialFieldValues={initialFieldValues}
+        initialSections={initialSections}
+        initialMedia={initialMedia}
+        correctionNotes={correctionNotes}
+        latestEditRequest={latestEditRequest}
+        editRequestHistory={editRequestHistory}
+        lastVerifiedDate={lastVerifiedDate}
       />
     );
   }

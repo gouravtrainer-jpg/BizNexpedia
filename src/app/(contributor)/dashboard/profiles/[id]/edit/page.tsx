@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireAuthenticatedUser } from "@/lib/auth/rbac";
 import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
+import { getLatestProfileVerifiedDate } from "@/lib/subscriptions/account-entitlements";
 import { createClient } from "@/lib/supabase/server";
 import { DynamicProfileEditor } from "@/components/forms/dynamic-profile-editor";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -91,6 +92,7 @@ export default async function EditProfilePage({
   const editRequestHistory = (editRequestsData as ProfileEditRequestRecord[] | null) ?? [];
   const latestEditRequest = editRequestHistory[0] ?? null;
   const editStatus = resolveContributorProfileEditStatus(profile.editorial_status, latestEditRequest);
+  const lastVerifiedDate = await getLatestProfileVerifiedDate(id, profile.verification_status);
 
   let effectiveProfile = profile as Profile;
   let effectiveFieldValues = initialFieldValues;
@@ -148,6 +150,7 @@ export default async function EditProfilePage({
         correctionNotes={(notes as CorrectionNote[]) ?? []}
         latestEditRequest={latestEditRequest}
         editRequestHistory={editRequestHistory}
+        lastVerifiedDate={lastVerifiedDate}
       />
 
       <div className="grid gap-6 lg:grid-cols-2">

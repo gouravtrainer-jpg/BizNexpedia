@@ -123,7 +123,7 @@ export default async function ExplorePage({
                   type="text"
                   name="industry"
                   defaultValue={sp.industry ?? ""}
-                  placeholder="Industry, Specialty, or Hospital"
+                  placeholder="Industry, Brand USP, or Specialty"
                   className="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm"
                 />
                 <Button type="submit" variant="royal" className="shrink-0">

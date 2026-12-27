@@ -684,3 +684,40 @@ export function redactPublicProfileForEntitlement(
     social_links: {},
   };
 }
+
+/**
+ * Fetches the latest verified timestamp (`reviewed_at`) from `verification_requests`
+ * when the profile's `verification_status` is `'verified'`. Returns null otherwise.
+ * Never returns private verification documents or reviewer notes.
+ */
+export async function getLatestProfileVerifiedDate(
+  profileId: string,
+  verificationStatus?: string | null
+): Promise<string | null> {
+  if (verificationStatus !== "verified" || !isSupabaseConfigured()) {
+    return null;
+  }
+
+  let db: SupabaseClient;
+  try {
+    db = process.env.SUPABASE_SERVICE_ROLE_KEY ? createAdminClient() : await createClient();
+  } catch {
+    db = await createClient();
+  }
+
+  try {
+    const { data } = await db
+      .from("verification_requests")
+      .select("reviewed_at")
+      .eq("profile_id", profileId)
+      .eq("status", "verified")
+      .not("reviewed_at", "is", null)
+      .order("reviewed_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    return (data as { reviewed_at?: string | null } | null)?.reviewed_at ?? null;
+  } catch {
+    return null;
+  }
+}

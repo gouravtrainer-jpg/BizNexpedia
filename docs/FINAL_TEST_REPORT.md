@@ -1,7 +1,7 @@
 # BizNexpedia — Final Test & Verification Report
 
 - **Date:** 2026-12-27
-- **Live Remote Commit:** `b29fc9fd6b67f5d8fdf3d9eb23da10017e48d577` (plus uncommitted local fixes `INT-01`, `INT-02`, Individual Profile Enhancement `IND-01` + `202612270001_individual_profile_enhancement.sql` + regression tests)
+- **Live Remote Commit:** `0b5d6fa517b60d4fe8a1864ba25bed10ee7ef3b2` (plus uncommitted local Brand Profile Enhancement `BRD-01` + `202612280001_brand_profile_enhancement.sql` + regression tests)
 - **Target Project:** `kgqkvetdhtvlkvktdind` / `https://biznexpedia.com`
 
 ---
@@ -12,7 +12,7 @@
 |---|---|---|---|
 | TypeScript | `npm run typecheck` | **PASS** | `tsc --noEmit` exited with code `0` |
 | ESLint | `npm run lint` | **PASS** | `next lint` exited with code `0` (`✔ No ESLint warnings or errors`) |
-| Unit & Integration Suite | `npm test` | **PASS** | `vitest run`: **28/28 test files passed**, **136/136 tests passed** (mocked Supabase/Razorpay/Resend), including `tests/individual-profile.test.ts` (`6/6`) |
+| Unit & Integration Suite | `npm test` | **PASS** | `vitest run`: **30/30 test files passed**, **146/146 tests passed** (mocked Supabase/Razorpay/Resend), including `tests/brand-profile.test.ts` (`6/6`) and `tests/individual-profile.test.ts` (`6/6`) |
 | Production Build | `npm run build` | **PASS** | `next build` exited with code `0` (`Next.js 15.5.31`); `45/45` static pages; Middleware `96.3 kB` |
 | Secret Scan | `Select-String -CaseSensitive` | **PASS** | `0` real API keys, JWTs, or service-role secrets found across `src/`, `tests/`, `supabase/`, `docs/` |
 
@@ -21,7 +21,7 @@
 ## 2. Local Production Server Verification (`next start`)
 
 Executed inside Standard Sandbox Mode (outbound network disabled):
-- **Server Startup:** `node node_modules/next/dist/bin/next start -p 3107 -H 127.0.0.1` — **PASS** (`LOCAL_PROD_READY=True`, `Ready in 2.4s`, Next.js `15.5.31`).
+- **Server Startup:** `node node_modules/next/dist/bin/next start -p 3108 -H 127.0.0.1` — **PASS** (`LOCAL_PROD_READY=True`, `Ready in 1230ms`, Next.js `15.5.31`).
 - **Routes Verified:**
   - `/about`, `/contact`, `/privacy`, `/terms`, `/auth/login`, `/robots.txt` → **200 PASS**
   - `/dashboard`, `/admin` → **307 PASS**
@@ -32,13 +32,10 @@ Executed inside Standard Sandbox Mode (outbound network disabled):
 
 ## 3. Live Production Verification (`https://biznexpedia.com` & `kgqkvetdhtvlkvktdind`)
 
-Executed read-only against live Hostinger deployment (`b29fc9f`, `2026-12-27 01:49 IST`) and live Supabase (`kgqkvetdhtvlkvktdind`):
-- **`GET https://biznexpedia.com/api/health`:** **200 PASS** (`ok: true`, `databaseConfigured: true`, `databaseReachable: true`, `emailConfigured: true`, `cronConfigured: true`, `paymentMode: "manual"`, `razorpayConfigured: false`, `rateLimitBackend: "supabase_postgres"`).
-- **Redirects & Security Headers:** **PASS** — `http://biznexpedia.com/` returns `301` (HTTPS enforcement); `https://www.biznexpedia.com/` returns `308` → `https://biznexpedia.com`; confirmed `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`, and `Content-Security-Policy`.
-- **Live Public & Guard Routes:** **PASS** — `GET /`, `/explore`, `/categories/individual`, `/categories/business`, `/categories/brand`, `/categories/organisation`, `/categories/institution`, `/categories/doctor`, `/profiles/vaibhav-gadhave-734518`, `/articles`, `/pricing`, `/contact`, `/auth/login`, `/sitemap.xml`, `/robots.txt` return `200`; `/dashboard` returns `307` → `/auth/login?redirect=%2Fdashboard`; `/api/profiles` returns `401`.
-- **Live Supabase Migrations:** `15/15` applied through `202612270001_individual_profile_enhancement` (`20261226203207`)
-- **Live Parity (`kgqkvetdhtvlkvktdind`):** **PASS** (`15/15` migrations applied, `43/43` `public` tables with RLS enabled, `6` categories, `27` `IND` & `15` `DOC` fields [`63` total `category_fields`], `6` total / `3` active `profiles`, `3` storage buckets with `10` `storage.objects` policies, `get_public_profiles()` executable & verified, `get_advisors` checked for security & performance).
-- **Live Supabase Pre-Migration Parity (`kgqkvetdhtvlkvktdind`):** **PASS** (`14` migrations applied, `6` categories, `42` `category_fields`, `6` legacy `IND` fields intact, `3` active profiles, `get_advisors` confirmed only `auth_leaked_password_protection` `WARN`).
+Executed read-only against live Hostinger deployment (`0b5d6fa`, `2026-12-27 16:33 IST`) and live Supabase (`kgqkvetdhtvlkvktdind`):
+- **`GET https://biznexpedia.com/api/health`:** **200 PASS** (`ok: true`, `databaseConfigured: true`, `databaseReachable: true`, `emailConfigured: true`, `cronConfigured: true`, `paymentMode: "manual"`, `razorpayConfigured: false`, `webhookConfigured: false`, `rateLimitBackend: "supabase_postgres"`).
+- **Live Brand & Guard Baseline (`0b5d6fa`):** **PASS** — `GET /`, `/categories/brand`, `/explore?category=brand`, `/profiles/shridha-brandlift-technologies-1871ac`, `/sitemap.xml`, `/robots.txt` return `200`; `/dashboard`, `/admin`, `/dashboard/profiles/new` return `307`; `/api/profiles` returns `401`.
+- **Live Supabase Post-Migration Parity (`kgqkvetdhtvlkvktdind`):** **PASS** (`16/16` migrations applied through `202612280001_brand_profile_enhancement` at `20261227111131`, `43/43` `public` tables with RLS enabled, `6` categories [`IND=27`, `BIZ=6`, `BRD=33`, `ORG=5`, `INS=5`, `DOC=15`; `0` duplicate fields], `10` storage policies, live Brand `Shridha BrandLift Technologies` `dd3c403f-d1e9-4782-ada9-1373c70d3544` intact with `5` populated fields, `get_public_profiles()` executable & tested, and zero new security/performance warnings).
 
 ---
 

@@ -10,12 +10,15 @@ import {
   Globe,
   GraduationCap,
   Handshake,
+  History,
   Mail,
   MapPin,
+  Package,
   Phone,
   ShieldCheck,
   Sparkles,
   Stethoscope,
+  Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,6 +27,8 @@ import { ProfileReviewsSection } from "@/components/public/profile-reviews-secti
 import { MemberAvatar } from "@/components/shared/member-avatar";
 import { extractDoctorViewData } from "@/lib/profiles/doctor";
 import { extractIndividualViewData } from "@/lib/profiles/individual";
+import { extractBrandViewData } from "@/lib/profiles/brand";
+import { formatIstDateTime } from "@/lib/india/constants";
 import { sanitizeExternalUrl } from "@/lib/utils";
 import type {
   AccountType,
@@ -46,6 +51,7 @@ interface PublicProfileViewProps {
   canDisplayPremiumContact?: boolean;
   accountType?: AccountType;
   isPremiumActive?: boolean;
+  lastVerifiedDate?: string | null;
   onContactTrackProfileId?: string;
   profileReviews?: {
     isAuthenticated: boolean;
@@ -75,6 +81,7 @@ export function PublicProfileView({
   canDisplayPremiumContact = true,
   accountType,
   isPremiumActive = false,
+  lastVerifiedDate = null,
   profileReviews,
 }: PublicProfileViewProps) {
   const safeCoverUrl = sanitizeExternalUrl(profile.cover_url);
@@ -99,6 +106,8 @@ export function PublicProfileView({
     categorySlug === "doctor" ? extractDoctorViewData(profile, publicFields) : null;
   const individualData =
     categorySlug === "individual" ? extractIndividualViewData(profile, publicFields) : null;
+  const brandData =
+    categorySlug === "brand" ? extractBrandViewData(profile, publicFields) : null;
 
   const socialEntries = canDisplayPremiumContact
     ? Object.entries(profile.social_links ?? {})
@@ -868,6 +877,540 @@ export function PublicProfileView({
                   </Card>
                 )}
               </>
+            ) : categorySlug === "brand" && brandData ? (
+              <>
+                {/* Brand Core Identity, Origin & Ownership */}
+                {(brandData.brandCategory ||
+                  brandData.legalCompanyName ||
+                  brandData.parentCompany ||
+                  brandData.ownershipType ||
+                  brandData.originCity ||
+                  brandData.originState ||
+                  brandData.originCountry ||
+                  brandData.originStory) && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 font-serif text-xl">
+                        <Building2 className="h-5 w-5 text-royal-600" />
+                        Brand Identity &amp; Story
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {brandData.brandCategory && (
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                              Industry / Brand Category
+                            </p>
+                            <p className="mt-1 text-sm font-medium text-navy-900">
+                              {brandData.brandCategory}
+                            </p>
+                          </div>
+                        )}
+                        {brandData.legalCompanyName && (
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                              Legal Company Name
+                            </p>
+                            <p className="mt-1 text-sm font-medium text-navy-900">
+                              {brandData.legalCompanyName}
+                            </p>
+                          </div>
+                        )}
+                        {brandData.parentCompany && (
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                              Parent Company
+                            </p>
+                            <p className="mt-1 text-sm font-medium text-navy-900">
+                              {brandData.parentCompany}
+                            </p>
+                          </div>
+                        )}
+                        {brandData.ownershipType && (
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                              Ownership Type
+                            </p>
+                            <p className="mt-1 text-sm font-medium text-navy-900">
+                              {brandData.ownershipType}
+                            </p>
+                          </div>
+                        )}
+                        {(brandData.originCity || brandData.originState || brandData.originCountry) && (
+                          <div className="sm:col-span-2">
+                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                              Brand Origin
+                            </p>
+                            <p className="mt-1 text-sm font-medium text-navy-900">
+                              {[brandData.originCity, brandData.originState, brandData.originCountry]
+                                .filter(Boolean)
+                                .join(", ")}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {brandData.originStory && (
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Brand History &amp; Origin Story
+                          </p>
+                          <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-navy-900">
+                            {brandData.originStory}
+                          </p>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Founders & Leadership */}
+                {(brandData.founders.length > 0 || brandData.leadership.length > 0) && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 font-serif text-xl">
+                        <Users className="h-5 w-5 text-royal-600" />
+                        Founders &amp; Leadership
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid gap-5 sm:grid-cols-2">
+                      {brandData.founders.length > 0 && (
+                        <div className="space-y-2.5">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Founders / Co-Founders
+                          </p>
+                          <div className="space-y-2">
+                            {brandData.founders.map((f, idx) => (
+                              <div
+                                key={`${f.name}-${idx}`}
+                                className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
+                              >
+                                <p className="font-semibold text-navy-900">{f.name}</p>
+                                {f.role && <p className="text-xs text-slate-600">{f.role}</p>}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {brandData.leadership.length > 0 && (
+                        <div className="space-y-2.5">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Executive Leadership
+                          </p>
+                          <div className="space-y-2">
+                            {brandData.leadership.map((leader, idx) => (
+                              <div
+                                key={`${leader.name}-${idx}`}
+                                className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
+                              >
+                                <p className="font-semibold text-navy-900">{leader.name}</p>
+                                {leader.role && <p className="text-xs text-slate-600">{leader.role}</p>}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Products, Services, USP & Market Presence */}
+                {(brandData.products.length > 0 ||
+                  brandData.services.length > 0 ||
+                  brandData.flagshipOfferings ||
+                  brandData.brandUsp ||
+                  brandData.targetAudience ||
+                  brandData.customerSegment ||
+                  brandData.industrySegment ||
+                  brandData.marketPresence ||
+                  brandData.distributionChannels.length > 0 ||
+                  brandData.operationalLocations.length > 0) && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 font-serif text-xl">
+                        <Package className="h-5 w-5 text-royal-600" />
+                        Products, Services &amp; Market Presence
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-5">
+                      {brandData.brandUsp && (
+                        <div className="rounded-lg border border-royal-100 bg-royal-50/50 p-4">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-royal-700">
+                            Brand USP
+                          </p>
+                          <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-navy-900">
+                            {brandData.brandUsp}
+                          </p>
+                        </div>
+                      )}
+
+                      {brandData.products.length > 0 && (
+                        <div className="space-y-2.5">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Products
+                          </p>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            {brandData.products.map((prod, idx) => (
+                              <div
+                                key={`${prod.name}-${idx}`}
+                                className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <p className="font-semibold text-navy-900">{prod.name}</p>
+                                  {prod.category && (
+                                    <Badge variant="outline" className="text-[11px]">
+                                      {prod.category}
+                                    </Badge>
+                                  )}
+                                </div>
+                                {prod.description && (
+                                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                                    {prod.description}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {brandData.services.length > 0 && (
+                        <div className="space-y-2.5">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Services
+                          </p>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            {brandData.services.map((srv, idx) => (
+                              <div
+                                key={`${srv.name}-${idx}`}
+                                className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm"
+                              >
+                                <p className="font-semibold text-navy-900">{srv.name}</p>
+                                {srv.description && (
+                                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                                    {srv.description}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {brandData.flagshipOfferings && (
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Flagship Offerings
+                          </p>
+                          <p className="mt-1 whitespace-pre-line text-sm text-navy-900">
+                            {brandData.flagshipOfferings}
+                          </p>
+                        </div>
+                      )}
+
+                      {(brandData.targetAudience ||
+                        brandData.customerSegment ||
+                        brandData.industrySegment ||
+                        brandData.marketPresence) && (
+                        <div className="grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
+                          {brandData.marketPresence && (
+                            <div>
+                              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                Market Presence
+                              </p>
+                              <p className="mt-1 text-sm font-medium text-navy-900">
+                                {brandData.marketPresence}
+                              </p>
+                            </div>
+                          )}
+                          {brandData.industrySegment && (
+                            <div>
+                              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                Industry Segment
+                              </p>
+                              <p className="mt-1 text-sm font-medium text-navy-900">
+                                {brandData.industrySegment}
+                              </p>
+                            </div>
+                          )}
+                          {brandData.customerSegment && (
+                            <div>
+                              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                Customer Segment
+                              </p>
+                              <p className="mt-1 text-sm font-medium text-navy-900">
+                                {brandData.customerSegment}
+                              </p>
+                            </div>
+                          )}
+                          {brandData.targetAudience && (
+                            <div>
+                              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                Target Audience
+                              </p>
+                              <p className="mt-1 text-sm font-medium text-navy-900">
+                                {brandData.targetAudience}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {brandData.distributionChannels.length > 0 && (
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Availability &amp; Distribution Channels
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {brandData.distributionChannels.map((ch) => (
+                              <Badge key={ch} variant="neutral">
+                                {ch}
+                              </Badge>
+                            ))}
+                            {brandData.distributionChannelsOther && (
+                              <Badge variant="outline">{brandData.distributionChannelsOther}</Badge>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {brandData.operationalLocations.length > 0 && (
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Operational Regions &amp; Locations
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {brandData.operationalLocations.map((loc, idx) => (
+                              <Badge key={`${loc.city}-${loc.state}-${idx}`} variant="outline">
+                                {[loc.city, loc.state, loc.country].filter(Boolean).join(", ")}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Brand Authority, Recognition, Partnerships, Franchise & CSR */}
+                {(brandData.awards.length > 0 ||
+                  brandData.certifications.length > 0 ||
+                  brandData.milestones.length > 0 ||
+                  brandData.partnerships.length > 0 ||
+                  brandData.availableForFranchise ||
+                  brandData.availableForDealership ||
+                  brandData.csrInitiatives.length > 0 ||
+                  brandData.officialReferences.length > 0) && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 font-serif text-xl">
+                        <Award className="h-5 w-5 text-royal-600" />
+                        Authority, Milestones &amp; Brand Network
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-5">
+                      {brandData.awards.length > 0 && (
+                        <div className="space-y-2">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Awards &amp; Recognition
+                          </p>
+                          <div className="grid gap-2.5 sm:grid-cols-2">
+                            {brandData.awards.map((aw, idx) => (
+                              <div
+                                key={`${aw.name}-${idx}`}
+                                className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
+                              >
+                                <p className="font-semibold text-navy-900">
+                                  {aw.name} {aw.year ? `(${aw.year})` : ""}
+                                </p>
+                                {aw.organization && (
+                                  <p className="text-xs text-slate-600">{aw.organization}</p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {brandData.certifications.length > 0 && (
+                        <div className="space-y-2">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Certifications
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {brandData.certifications.map((cert, idx) => (
+                              <Badge key={`${cert.name}-${idx}`} variant="gold">
+                                {cert.name}
+                                {cert.authority ? ` · ${cert.authority}` : ""}
+                                {cert.year ? ` (${cert.year})` : ""}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {brandData.milestones.length > 0 && (
+                        <div className="space-y-2.5">
+                          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            <History className="h-3.5 w-3.5" /> Brand Milestones
+                          </p>
+                          <div className="space-y-2">
+                            {brandData.milestones.map((ms, idx) => (
+                              <div
+                                key={`${ms.title}-${idx}`}
+                                className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <p className="font-semibold text-navy-900">{ms.title}</p>
+                                  {ms.year && <Badge variant="outline">{ms.year}</Badge>}
+                                </div>
+                                {ms.description && (
+                                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                                    {ms.description}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {brandData.partnerships.length > 0 && (
+                        <div className="space-y-2.5">
+                          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            <Handshake className="h-3.5 w-3.5" /> Strategic Partnerships
+                          </p>
+                          <div className="space-y-2">
+                            {brandData.partnerships.map((pt, idx) => {
+                              const safePartnerUrl = sanitizeExternalUrl(pt.website);
+                              return (
+                                <div
+                                  key={`${pt.name}-${idx}`}
+                                  className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="font-semibold text-navy-900">{pt.name}</p>
+                                    {safePartnerUrl && (
+                                      <a
+                                        href={safePartnerUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 text-xs font-semibold text-royal-600 hover:underline"
+                                      >
+                                        Partner Link <ExternalLink className="h-3 w-3" />
+                                      </a>
+                                    )}
+                                  </div>
+                                  {pt.description && (
+                                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                                      {pt.description}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {(brandData.availableForFranchise || brandData.availableForDealership) && (
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Partner &amp; Expansion Availability
+                          </p>
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            {brandData.availableForFranchise && (
+                              <Badge variant="royal">Franchise Available</Badge>
+                            )}
+                            {brandData.availableForDealership && (
+                              <Badge variant="royal">Dealership / Distributorship Available</Badge>
+                            )}
+                          </div>
+                          {(() => {
+                            const safeInquiry = sanitizeExternalUrl(brandData.franchiseInquiryLink);
+                            if (!safeInquiry) return null;
+                            return (
+                              <a
+                                href={safeInquiry}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-royal-600 hover:underline"
+                              >
+                                Partner Inquiry Page <ExternalLink className="h-3 w-3" />
+                              </a>
+                            );
+                          })()}
+                        </div>
+                      )}
+
+                      {brandData.csrInitiatives.length > 0 && (
+                        <div className="space-y-2.5">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            CSR &amp; Sustainability Initiatives
+                          </p>
+                          <div className="space-y-2">
+                            {brandData.csrInitiatives.map((csr, idx) => {
+                              const safeCsrLink = sanitizeExternalUrl(csr.link);
+                              return (
+                                <div
+                                  key={`${csr.name}-${idx}`}
+                                  className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="font-semibold text-navy-900">{csr.name}</p>
+                                    {safeCsrLink && (
+                                      <a
+                                        href={safeCsrLink}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 text-xs font-semibold text-royal-600 hover:underline"
+                                      >
+                                        Learn More <ExternalLink className="h-3 w-3" />
+                                      </a>
+                                    )}
+                                  </div>
+                                  {csr.description && (
+                                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                                      {csr.description}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {brandData.officialReferences.length > 0 && (
+                        <div className="space-y-2 border-t border-slate-100 pt-4">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Official Sources &amp; Media References
+                          </p>
+                          <ul className="space-y-1.5 text-xs">
+                            {brandData.officialReferences.map((url, idx) => {
+                              const safeRef = sanitizeExternalUrl(url);
+                              if (!safeRef) return null;
+                              return (
+                                <li key={`${safeRef}-${idx}`}>
+                                  <a
+                                    href={safeRef}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 break-all font-medium text-royal-600 hover:underline"
+                                  >
+                                    {safeRef} <ExternalLink className="h-3 w-3 shrink-0" />
+                                  </a>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+              </>
             ) : (
               publicFields.length > 0 && (
                 <Card>
@@ -986,6 +1529,14 @@ export function PublicProfileView({
                     )}
                   </span>
                 </div>
+                {isVerified && lastVerifiedDate && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">Last Verified</span>
+                    <span className="text-xs font-medium text-navy-900">
+                      {formatIstDateTime(lastVerifiedDate)}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500">Plan Tier</span>
                   {isPremiumActive ? (

@@ -8,8 +8,8 @@
 ---
 
 ## Current Deployment Status
-1. **Supabase Production (`kgqkvetdhtvlkvktdind`):** All **`15/15`** migrations applied and verified (`20261216233556_initial_schema` through `20261226203207_202612270001_individual_profile_enhancement`), preserving `IND` (`27` fields), `BIZ` (`6`), `BRD` (`5`), `ORG` (`5`), `INS` (`5`), and `DOC` (`15`), `43/43` RLS tables, and `get_public_profiles()`.
-2. **GitHub `origin/main` & Release Sync:** Syncing verified `INT-01`, `INT-02`, Individual Profile Enhancement (`IND-01`), `202612270001_individual_profile_enhancement.sql`, `tests/individual-profile.test.ts` (`28` files / `136` tests green), and release docs via `git commit` + `git push origin main`.
+1. **Supabase Production (`kgqkvetdhtvlkvktdind`):** All **`16/16`** migrations live (`20261216233556_initial_schema` through `20261227111131_202612280001_brand_profile_enhancement`), preserving `IND` (`27`), `BIZ` (`6`), `BRD` (`33`), `ORG` (`5`), `INS` (`5`), and `DOC` (`15`), `43/43` RLS tables, `10` storage policies, and `get_public_profiles()`.
+2. **GitHub `origin/main` & Release Sync:** Committing & pushing verified Brand (`BRD`) enhancement (`BRD-01`, `30` test files / `146` tests green, `45/45` build pages clean) to `origin/main`.
 3. **Hostinger Node.js:** Serves `https://biznexpedia.com` (`GET /api/health` returns `200`, `databaseReachable: true`, `paymentMode: "manual"`, `emailConfigured: true`, `cronConfigured: true`). Rebuild/redeploy on Hostinger after `origin/main` push completes.
 
 ---

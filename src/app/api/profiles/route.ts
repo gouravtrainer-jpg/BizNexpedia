@@ -5,6 +5,7 @@ import { getCurrentUserContext } from "@/lib/auth/rbac";
 import { profileUpsertSchema } from "@/lib/validation/schemas";
 import { normalizeDoctorFieldValues } from "@/lib/profiles/doctor";
 import { normalizeIndividualFieldValues } from "@/lib/profiles/individual";
+import { normalizeBrandFieldValues } from "@/lib/profiles/brand";
 import { slugifyProfileName } from "@/lib/workflows/status-machine";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { logAuditEvent } from "@/lib/security/audit";
@@ -127,6 +128,23 @@ export async function POST(request: Request) {
             effectiveFieldValues.current_role_title) ||
           (typeof effectiveFieldValues.professional_category === "string" &&
             effectiveFieldValues.professional_category) ||
+          "";
+      }
+    } else if (category.slug === "brand") {
+      const normalizedBrand = normalizeBrandFieldValues(effectiveFieldValues);
+      if (normalizedBrand.error) {
+        return NextResponse.json(
+          { error: normalizedBrand.error },
+          { status: 400 }
+        );
+      }
+      effectiveFieldValues = normalizedBrand.fieldValues;
+      if (!effectivePrimaryRole.trim()) {
+        effectivePrimaryRole =
+          (typeof effectiveFieldValues.industry_segment === "string" &&
+            effectiveFieldValues.industry_segment) ||
+          (typeof effectiveFieldValues.brand_category === "string" &&
+            effectiveFieldValues.brand_category) ||
           "";
       }
     }

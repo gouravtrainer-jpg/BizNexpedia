@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, GitCompare, ShieldAlert, Stethoscope, UserCheck } from "lucide-react";
+import { ArrowLeft, Building2, GitCompare, ShieldAlert, Stethoscope, UserCheck } from "lucide-react";
 import { requireEditorialOrAdminUser } from "@/lib/auth/rbac";
 import { extractDoctorViewData } from "@/lib/profiles/doctor";
 import { extractIndividualViewData } from "@/lib/profiles/individual";
+import { extractBrandViewData } from "@/lib/profiles/brand";
+import { getLatestProfileVerifiedDate } from "@/lib/subscriptions/account-entitlements";
 import {
   buildLiveProfileSnapshot,
   computeProfileDiffs,
@@ -91,6 +93,7 @@ export default async function AdminProfileDetailPage({
   const owner = Array.isArray(profile.owner) ? profile.owner[0] : profile.owner;
   const isDoctorProfile = (cat as { slug?: string } | null)?.slug === "doctor";
   const isIndividualProfile = (cat as { slug?: string } | null)?.slug === "individual";
+  const isBrandProfile = (cat as { slug?: string } | null)?.slug === "brand";
   const doctorReviewData = isDoctorProfile
     ? extractDoctorViewData(
         profile as Profile,
@@ -103,6 +106,13 @@ export default async function AdminProfileDetailPage({
         ((fieldValues as Array<ProfileFieldValue & { field?: CategoryField | null }>) ?? [])
       )
     : null;
+  const brandReviewData = isBrandProfile
+    ? extractBrandViewData(
+        profile as Profile,
+        ((fieldValues as Array<ProfileFieldValue & { field?: CategoryField | null }>) ?? [])
+      )
+    : null;
+  const lastVerifiedDate = await getLatestProfileVerifiedDate(id, profile.verification_status);
   const editRequests = (editRequestsData as ProfileEditRequestRecord[] | null) ?? [];
   const activeEditRequest =
     editRequests.find((r) =>
@@ -477,6 +487,77 @@ export default async function AdminProfileDetailPage({
         </Card>
       )}
 
+      {brandReviewData && (
+        <Card className="border-royal-200 bg-white">
+          <CardHeader className="border-b border-slate-100 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base text-navy-900">
+                  <Building2 className="h-4 w-4 text-royal-600" />
+                  Brand Profile, Leadership &amp; Official Sources Review
+                </CardTitle>
+                <CardDescription>
+                  Editorial verification of brand identity, ownership, offerings, claims, and official links.
+                </CardDescription>
+              </div>
+              <Badge variant="royal">Brand / BRD</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="grid gap-4 pt-4 text-xs sm:grid-cols-2 lg:grid-cols-3">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">Category &amp; Legal Entity</p>
+              <p className="mt-1 text-sm font-medium text-navy-900">
+                {brandReviewData.brandCategory || "—"}
+                {brandReviewData.legalCompanyName ? ` · ${brandReviewData.legalCompanyName}` : ""}
+                {brandReviewData.ownershipType ? ` (${brandReviewData.ownershipType})` : ""}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">Origin &amp; Presence</p>
+              <p className="mt-1 text-navy-900">
+                Origin:{" "}
+                <strong>
+                  {[brandReviewData.originCity, brandReviewData.originState, brandReviewData.originCountry]
+                    .filter(Boolean)
+                    .join(", ") || "—"}
+                </strong>
+                {" · "}Scale: <strong>{brandReviewData.marketPresence || "—"}</strong>
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">Leadership &amp; Portfolio</p>
+              <p className="mt-1 text-navy-900">
+                Founders: <strong>{brandReviewData.founders.length}</strong> · Executives:{" "}
+                <strong>{brandReviewData.leadership.length}</strong> · Products:{" "}
+                <strong>{brandReviewData.products.length}</strong> · Services:{" "}
+                <strong>{brandReviewData.services.length}</strong>
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">Authority &amp; Network</p>
+              <p className="mt-1 text-navy-900">
+                Awards: <strong>{brandReviewData.awards.length}</strong> · Certs:{" "}
+                <strong>{brandReviewData.certifications.length}</strong> · Franchise:{" "}
+                <strong>{brandReviewData.availableForFranchise ? "Yes" : "No"}</strong> · Dealership:{" "}
+                <strong>{brandReviewData.availableForDealership ? "Yes" : "No"}</strong>
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:col-span-2">
+              <p className="font-semibold uppercase tracking-wide text-slate-500">
+                Verification &amp; Official References ({brandReviewData.officialReferences.length})
+              </p>
+              <p className="mt-1 text-navy-900">
+                Verification Status: <strong className="uppercase">{profile.verification_status}</strong>
+                {lastVerifiedDate ? ` · Last Verified: ${formatIstDateTime(lastVerifiedDate, true)}` : ""}
+                {brandReviewData.officialReferences.length > 0
+                  ? ` · Sources: ${brandReviewData.officialReferences.join(", ")}`
+                  : " · No official reference links submitted"}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <ProfileReviewActions
         profileId={id}
         editorialStatus={profile.editorial_status}
@@ -565,6 +646,7 @@ export default async function AdminProfileDetailPage({
             fieldValues={(fieldValues as Array<ProfileFieldValue & { field?: CategoryField }>) ?? []}
             sections={(sections as ProfileSection[]) ?? []}
             media={(media as ProfileMedia[]) ?? []}
+            lastVerifiedDate={lastVerifiedDate}
             isPreview
           />
         </div>

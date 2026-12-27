@@ -10,6 +10,7 @@ import {
 } from "@/lib/profiles/sharing";
 import { createClient } from "@/lib/supabase/server";
 import {
+  getLatestProfileVerifiedDate,
   getPublicProfileEntitlementStatus,
   redactPublicProfileForEntitlement,
 } from "@/lib/subscriptions/account-entitlements";
@@ -99,12 +100,15 @@ export default async function ContributorProfilePreviewPage({
   ]);
 
   const cat = (Array.isArray(profile.category) ? profile.category[0] : profile.category) as Category;
-  const entitlement = await getPublicProfileEntitlementStatus({
-    profileId: id,
-    categorySlug: cat?.slug,
-    ownerUserId: profile.owner_user_id,
-    db: supabase,
-  });
+  const [entitlement, lastVerifiedDate] = await Promise.all([
+    getPublicProfileEntitlementStatus({
+      profileId: id,
+      categorySlug: cat?.slug,
+      ownerUserId: profile.owner_user_id,
+      db: supabase,
+    }),
+    getLatestProfileVerifiedDate(id, profile.verification_status),
+  ]);
   const previewProfile = redactPublicProfileForEntitlement(
     profile as Profile,
     entitlement.canDisplayPremiumContact
@@ -191,6 +195,7 @@ export default async function ContributorProfilePreviewPage({
           canDisplayPremiumContact={entitlement.canDisplayPremiumContact}
           accountType={entitlement.accountType}
           isPremiumActive={entitlement.isPremiumActive}
+          lastVerifiedDate={lastVerifiedDate}
           isPreview
         />
       </div>

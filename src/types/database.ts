@@ -759,3 +759,73 @@ export interface ArticleCommentDisplay {
   author_name: string;
   author_avatar: string | null;
 }
+
+export type BrandOwnershipType =
+  | "Private Limited"
+  | "Public Limited"
+  | "Partnership"
+  | "LLP"
+  | "Sole Proprietorship"
+  | "Family Owned"
+  | "Government Owned"
+  | "Non-Profit"
+  | "Other";
+
+export type BrandMarketPresence =
+  | "Local"
+  | "Regional"
+  | "National"
+  | "International"
+  | "Global";
+
+export interface BrandPersonEntry {
+  name: string;
+  role: string;
+}
+
+export interface BrandProductEntry {
+  name: string;
+  description: string;
+  category: string;
+}
+
+export interface BrandServiceEntry {
+  name: string;
+  description: string;
+}
+
+export interface BrandLocationEntry {
+  city: string;
+  state: string;
+  country: string;
+}
+
+export interface BrandAwardEntry {
+  name: string;
+  organization: string;
+  year: string;
+}
+
+export interface BrandCertificationEntry {
+  name: string;
+  authority: string;
+  year: string;
+}
+
+export interface BrandMilestoneEntry {
+  title: string;
+  description: string;
+  year: string;
+}
+
+export interface BrandPartnershipEntry {
+  name: string;
+  description: string;
+  website: string;
+}
+
+export interface BrandCsrInitiativeEntry {
+  name: string;
+  description: string;
+  link: string;
+}

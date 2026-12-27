@@ -1,13 +1,13 @@
 # BizNexpedia — Remaining Blockers & Manual Actions
 
-- **Updated:** 2026-12-27 02:04 IST
+- **Updated:** 2026-12-27 16:33 IST
 - **Project:** BizNexpedia (`https://biznexpedia.com`, `kgqkvetdhtvlkvktdind`)
 
 ---
 
-## 1. Resolved Items
-- **Database Migration (`202612270001_individual_profile_enhancement.sql`):** Applied & verified on `kgqkvetdhtvlkvktdind` (`20261226203207`, `15/15` migrations live, `27` IND fields active, existing data & RLS preserved).
-- **GitHub Sync & Live Hostinger Rollout (`c124bcd`):** Committed & pushed cleanly to `origin/main` (`c124bcd087a6482711153667fe595cdc91debc09`), and Hostinger live site rebuilt cleanly (`https://biznexpedia.com/profiles/vaibhav-gadhave-734518` renders enhanced `IND` UI markers; all `17` live routes & `/api/health` return `200`).
+## 1. Completed Release Actions (Brand `BRD`)
+- **Database Migration (`202612280001_brand_profile_enhancement.sql`):** Applied & verified live on `kgqkvetdhtvlkvktdind` at version `20261227111131` (`16/16` migrations applied under explicit owner backup waiver; `33` Brand fields `1..33`, `0` duplicates, `Shridha BrandLift Technologies` intact, `43/43` RLS tables, `10` storage policies, `0` new advisor warnings).
+- **Local Verification (`30` test files / `146` tests):** `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` (`45/45` pages), and local `next start` route verification all passed before commit & push to `origin/main`.
 
 ---
 
@@ -29,8 +29,8 @@
 
 3. **Authenticated Browser E2E QA (`NOT TESTED`)**
    - **Status:** No Chrome DevTools debugging session (`DevToolsActivePort` missing) and no dedicated non-founder QA contributor/admin account credentials exist locally.
-   - **Required Smoke Pass (Using Dedicated QA Account After Hostinger Deploy):**
+   - **Required Smoke Pass (Using Dedicated QA Account After Migration & Hostinger Deploy):**
      - Login & Google OAuth -> `/dashboard`
-     - Individual (`IND`) 8-section creation -> Photo upload -> Save Draft -> Reload -> Preview -> Edit -> Submit for Review
-     - Admin moderation -> Inspect IND fields -> Correction note & Approve -> Public Profile rendering (empty sections hidden, private fields excluded)
-     - Regression spot-check on `DOC`, `BIZ`, `BRD`, `ORG`, `INS`, Articles, and Manual Payment proof flow.
+     - Brand (`BRD`) 7-section creation -> Logo/Cover/Gallery upload -> Save Draft -> Reload -> Preview -> Edit -> Submit for Review
+     - Admin moderation -> Inspect Brand Leadership & Official Sources -> Correction note & Approve -> Public Profile rendering (empty sections hidden, private docs excluded)
+     - Regression spot-check on `IND`, `DOC`, `BIZ`, `ORG`, `INS`, Articles, and Manual Payment proof flow.

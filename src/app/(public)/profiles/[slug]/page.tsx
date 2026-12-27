@@ -3,11 +3,12 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserContext } from "@/lib/auth/rbac";
 import {
+  getLatestProfileVerifiedDate,
   getPublicProfileEntitlementStatus,
   getViewerProfileReviewEligibility,
   redactPublicProfileForEntitlement,
 } from "@/lib/subscriptions/account-entitlements";
-import { isSupabaseConfigured } from "@/lib/utils";
+import { sanitizeExternalUrl, isSupabaseConfigured } from "@/lib/utils";
 import { PublicProfileView } from "@/components/public/profile-view";
 import { ProfileViewTracker } from "@/components/public/profile-view-tracker";
 import type {
@@ -77,7 +78,34 @@ export async function generateMetadata({
     return { title: "Profile Not Found" };
   }
 
-  const { profile, category } = data;
+  const { profile, category, fieldValues } = data;
+  const fvMap = new Map<string, string>();
+  let keywords: string[] | undefined;
+  for (const fv of fieldValues) {
+    const k = fv.field?.field_key;
+    if (!k) continue;
+    if (k === "seo_keywords") {
+      if (Array.isArray(fv.value_json)) {
+        const list = (fv.value_json as unknown[])
+          .map((item) => String(item).trim())
+          .filter(Boolean);
+        if (list.length > 0) keywords = list;
+      } else if (typeof fv.value_text === "string" && fv.value_text.trim()) {
+        const list = fv.value_text
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean);
+        if (list.length > 0) keywords = list;
+      }
+      continue;
+    }
+    if (typeof fv.value_text === "string" && fv.value_text.trim()) {
+      fvMap.set(k, fv.value_text.trim());
+    }
+  }
+  const customCanonical = sanitizeExternalUrl(fvMap.get("canonical_url"));
+  const customOgImage = sanitizeExternalUrl(fvMap.get("og_image_url"));
+
   const title = profile.seo_title || `${profile.display_name} (${category?.singular_name || "Profile"})`;
   const description =
     profile.seo_description ||
@@ -88,15 +116,18 @@ export async function generateMetadata({
   return {
     title,
     description,
+    keywords,
     alternates: {
-      canonical: `/profiles/${profile.slug}`,
+      canonical: customCanonical || `/profiles/${profile.slug}`,
     },
     openGraph: {
       title,
       description,
       type: "profile",
-      url: `/profiles/${profile.slug}`,
-      images: profile.cover_url
+      url: customCanonical || `/profiles/${profile.slug}`,
+      images: customOgImage
+        ? [{ url: customOgImage }]
+        : profile.cover_url
         ? [{ url: profile.cover_url }]
         : profile.logo_url
         ? [{ url: profile.logo_url }]
@@ -165,10 +196,13 @@ export default async function PublicProfileDetailPage({
     initialReviews = [];
   }
 
-  const entitlement = await getPublicProfileEntitlementStatus({
-    profileId: profile.id,
-    categorySlug: category?.slug,
-  });
+  const [entitlement, lastVerifiedDate] = await Promise.all([
+    getPublicProfileEntitlementStatus({
+      profileId: profile.id,
+      categorySlug: category?.slug,
+    }),
+    getLatestProfileVerifiedDate(profile.id, profile.verification_status),
+  ]);
   const displayProfile = redactPublicProfileForEntitlement(
     profile,
     entitlement.canDisplayPremiumContact
@@ -219,6 +253,7 @@ export default async function PublicProfileDetailPage({
         canDisplayPremiumContact={entitlement.canDisplayPremiumContact}
         accountType={entitlement.accountType}
         isPremiumActive={entitlement.isPremiumActive}
+        lastVerifiedDate={lastVerifiedDate}
         profileReviews={{
           isAuthenticated: Boolean(ctx),
           isOwnProfile,

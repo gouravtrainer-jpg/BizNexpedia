@@ -7,6 +7,7 @@ import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { profileUpsertSchema } from "@/lib/validation/schemas";
 import { normalizeDoctorFieldValues } from "@/lib/profiles/doctor";
 import { normalizeIndividualFieldValues } from "@/lib/profiles/individual";
+import { normalizeBrandFieldValues } from "@/lib/profiles/brand";
 import {
   buildLiveProfileSnapshot,
   getActiveProfileEditRequest,
@@ -202,6 +203,25 @@ export async function PATCH(
       ...input,
       primaryIndustryOrRole: input.primaryIndustryOrRole.trim() || roleOrCat,
       fieldValues: normalizedInd.fieldValues,
+    };
+  } else if (existingCatSlug === "brand") {
+    const normalizedBrand = normalizeBrandFieldValues(input.fieldValues ?? {});
+    if (normalizedBrand.error) {
+      return NextResponse.json(
+        { error: normalizedBrand.error },
+        { status: 400 }
+      );
+    }
+    const brandRole =
+      (typeof normalizedBrand.fieldValues.industry_segment === "string" &&
+        normalizedBrand.fieldValues.industry_segment) ||
+      (typeof normalizedBrand.fieldValues.brand_category === "string" &&
+        normalizedBrand.fieldValues.brand_category) ||
+      "";
+    input = {
+      ...input,
+      primaryIndustryOrRole: input.primaryIndustryOrRole.trim() || brandRole,
+      fieldValues: normalizedBrand.fieldValues,
     };
   }
 

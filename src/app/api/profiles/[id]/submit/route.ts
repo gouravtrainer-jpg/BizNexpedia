@@ -9,6 +9,7 @@ import {
 } from "@/lib/profiles/edit-requests";
 import { validateDoctorSubmission } from "@/lib/profiles/doctor";
 import { validateIndividualSubmission } from "@/lib/profiles/individual";
+import { validateBrandSubmission } from "@/lib/profiles/brand";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { logAuditEvent } from "@/lib/security/audit";
 import { dispatchNotification } from "@/lib/notifications/dispatcher";
@@ -120,6 +121,20 @@ export async function POST(
         if (!indCheck.ok) {
           return NextResponse.json(
             { error: indCheck.errors[0], issues: indCheck.errors },
+            { status: 400 }
+          );
+        }
+      } else if (liveCatSlug === "brand") {
+        const brandCheck = validateBrandSubmission({
+          displayName: sp.display_name,
+          overview: sp.overview,
+          city: sp.city,
+          state: sp.state,
+          fieldValues: stagedSnapshot.fieldValues ?? {},
+        });
+        if (!brandCheck.ok) {
+          return NextResponse.json(
+            { error: brandCheck.errors[0], issues: brandCheck.errors },
             { status: 400 }
           );
         }
@@ -267,7 +282,7 @@ export async function POST(
         ? profMeta.category[0]
         : profMeta.category;
       const catSlug = (catMeta as { slug?: string } | null)?.slug;
-      if (catSlug === "doctor" || catSlug === "individual") {
+      if (catSlug === "doctor" || catSlug === "individual" || catSlug === "brand") {
         const fvMap: Record<string, unknown> = {};
         const fvRows = (profMeta.field_values ?? []) as Array<{
           value_text?: string | null;
@@ -288,7 +303,15 @@ export async function POST(
                 state: profMeta.state,
                 fieldValues: fvMap,
               })
-            : validateIndividualSubmission({
+            : catSlug === "individual"
+            ? validateIndividualSubmission({
+                displayName: profMeta.display_name,
+                overview: profMeta.overview,
+                city: profMeta.city,
+                state: profMeta.state,
+                fieldValues: fvMap,
+              })
+            : validateBrandSubmission({
                 displayName: profMeta.display_name,
                 overview: profMeta.overview,
                 city: profMeta.city,
