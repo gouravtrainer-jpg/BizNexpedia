@@ -337,11 +337,25 @@ describe("Brand (BRD) Profile Enhancement", () => {
     expect(html).toContain("Section 5 — Headquarters &amp; Public Contact Information");
     expect(html).toContain("Section 6 — Media &amp; Brand Gallery");
     expect(html).toContain("Section 7 — Verification, Official Sources &amp; SEO");
+    expect(html).toContain("1600 × 400 px");
     expect(html).toContain("Save Draft");
     expect(html).toContain("Preview Profile");
     expect(html).toContain("Submit for Review");
     expect(html).not.toContain("Annual Turnover");
     expect(html).not.toContain("GSTIN");
+
+    const businessHtml = renderToStaticMarkup(
+      React.createElement(DynamicProfileEditor, {
+        categories: DEFAULT_CATEGORIES.map((c, i) => ({
+          ...c,
+          id: `cat-${i}`,
+          created_at: "2026-01-01T00:00:00Z",
+        })),
+        categoryFields: [],
+        initialCategorySlug: "business",
+      })
+    );
+    expect(businessHtml).toContain("1600 × 400 px");
 
     const pendingNoticeHtml = renderToStaticMarkup(
       React.createElement(BrandProfileForm, {

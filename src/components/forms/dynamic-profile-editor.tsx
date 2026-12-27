@@ -29,6 +29,7 @@ import { getCategoryMetaBySlug } from "@/lib/data/categories";
 import { DoctorProfileForm } from "@/components/forms/doctor-profile-form";
 import { IndividualProfileForm } from "@/components/forms/individual-profile-form";
 import { BrandProfileForm } from "@/components/forms/brand-profile-form";
+import { CoverBannerInstructions } from "@/components/forms/cover-banner-hint";
 import { ProfileEditRequestControls } from "@/components/dashboard/profile-edit-request-controls";
 import { SearchableCombobox } from "@/components/ui/searchable-combobox";
 import { Button } from "@/components/ui/button";
@@ -1636,6 +1637,7 @@ export function DynamicProfileEditor({
             {/* Cover Banner Image */}
             <div className="space-y-3 rounded-lg border border-slate-200 p-4">
               <Label htmlFor="coverUrlInput">Cover Banner Image</Label>
+              <CoverBannerInstructions />
               <div className="flex items-center gap-3">
                 <Input
                   id="coverUrlInput"

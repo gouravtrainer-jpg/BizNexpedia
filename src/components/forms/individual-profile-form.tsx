@@ -48,6 +48,7 @@ import {
 } from "@/lib/profiles/individual";
 import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
 import { ProfileEditRequestControls } from "@/components/dashboard/profile-edit-request-controls";
+import { CoverBannerInstructions } from "@/components/forms/cover-banner-hint";
 import { SearchableCombobox } from "@/components/ui/searchable-combobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1594,6 +1595,7 @@ export function IndividualProfileForm({
 
               <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4">
                 <Label htmlFor="indCoverUrl">Cover Banner (Premium Account)</Label>
+                <CoverBannerInstructions compact />
                 <div className="flex flex-wrap gap-2">
                   <Input
                     id="indCoverUrl"

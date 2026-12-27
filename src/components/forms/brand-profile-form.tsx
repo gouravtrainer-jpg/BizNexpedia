@@ -49,6 +49,7 @@ import {
 } from "@/lib/profiles/brand";
 import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
 import { ProfileEditRequestControls } from "@/components/dashboard/profile-edit-request-controls";
+import { CoverBannerInstructions } from "@/components/forms/cover-banner-hint";
 import { SearchableCombobox } from "@/components/ui/searchable-combobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -3339,6 +3340,8 @@ export function BrandProfileForm({
                   </Button>
                 )}
               </div>
+
+              <CoverBannerInstructions />
 
               {effectiveCoverPreview ? (
                 <div className="relative h-28 w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
