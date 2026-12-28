@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserContext } from "@/lib/auth/rbac";
+import { getRelatedPublishedProfiles } from "@/lib/data/public-profiles";
 import {
   getLatestProfileVerifiedDate,
   getPublicProfileEntitlementStatus,
@@ -196,12 +197,13 @@ export default async function PublicProfileDetailPage({
     initialReviews = [];
   }
 
-  const [entitlement, lastVerifiedDate] = await Promise.all([
+  const [entitlement, lastVerifiedDate, relatedProfiles] = await Promise.all([
     getPublicProfileEntitlementStatus({
       profileId: profile.id,
       categorySlug: category?.slug,
     }),
     getLatestProfileVerifiedDate(profile.id, profile.verification_status),
+    getRelatedPublishedProfiles(category?.slug || "", profile.id, 3),
   ]);
   const displayProfile = redactPublicProfileForEntitlement(
     profile,
@@ -254,6 +256,7 @@ export default async function PublicProfileDetailPage({
         accountType={entitlement.accountType}
         isPremiumActive={entitlement.isPremiumActive}
         lastVerifiedDate={lastVerifiedDate}
+        relatedProfiles={relatedProfiles}
         profileReviews={{
           isAuthenticated: Boolean(ctx),
           isOwnProfile,

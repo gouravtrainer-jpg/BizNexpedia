@@ -17,6 +17,7 @@ import {
   Stethoscope,
 } from "lucide-react";
 import { DEFAULT_CATEGORIES } from "@/lib/data/categories";
+import { getCategoryVisualTheme } from "@/lib/data/category-themes";
 import { getHomepageDiscoveryData } from "@/lib/data/public-profiles";
 import { MAJOR_INDIAN_CITIES } from "@/lib/india/constants";
 import { GlobalSearchBar } from "@/components/public/global-search-bar";
@@ -116,27 +117,29 @@ export default async function HomePage() {
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {DEFAULT_CATEGORIES.map((cat) => {
               const Icon = CATEGORY_ICONS[cat.icon] ?? Building2;
+              const theme = getCategoryVisualTheme(cat.slug);
               const count = discovery.categoryCounts[cat.slug] ?? 0;
               return (
                 <Link key={cat.slug} href={`/categories/${cat.slug}`} className="group">
-                  <Card className="h-full border-slate-200 bg-white transition-all group-hover:border-royal-300 group-hover:shadow-md">
+                  <Card className="h-full overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-xs transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-royal-300 group-hover:shadow-md">
+                    <div className={`h-1 w-full bg-gradient-to-r ${theme.accentBarClasses}`} />
                     <CardContent className="flex h-full flex-col p-5">
                       <div className="flex items-center justify-between">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-navy-50 text-navy-800 group-hover:bg-royal-50 group-hover:text-royal-600">
+                        <div className={`flex h-11 w-11 items-center justify-center rounded-xl border ${theme.iconBgClasses} transition-colors`}>
                           <Icon className="h-5 w-5" />
                         </div>
-                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
                           {count} published
                         </span>
                       </div>
-                      <h3 className="mt-4 font-serif text-lg font-semibold text-navy-900 group-hover:text-royal-600">
+                      <h3 className="mt-4 font-serif text-lg font-bold text-navy-900 group-hover:text-royal-600">
                         {cat.name}
                       </h3>
                       <p className="mt-1.5 flex-1 text-xs leading-relaxed text-slate-600">
                         {cat.description}
                       </p>
                       <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-royal-600">
-                        Explore {cat.name} <ArrowRight className="h-3.5 w-3.5" />
+                        Explore {cat.name} <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                       </span>
                     </CardContent>
                   </Card>

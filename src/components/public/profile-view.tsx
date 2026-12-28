@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   Award,
   BadgeCheck,
@@ -17,14 +18,17 @@ import {
   Phone,
   ShieldCheck,
   Sparkles,
+  Star,
   Stethoscope,
   Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ContactTrackLink } from "@/components/public/contact-track-link";
+import { PublicProfileCard } from "@/components/public/profile-card";
 import { ProfileReviewsSection } from "@/components/public/profile-reviews-section";
 import { MemberAvatar } from "@/components/shared/member-avatar";
+import { getCategoryVisualTheme } from "@/lib/data/category-themes";
 import { extractDoctorViewData } from "@/lib/profiles/doctor";
 import { extractIndividualViewData } from "@/lib/profiles/individual";
 import { extractBrandViewData } from "@/lib/profiles/brand";
@@ -39,6 +43,7 @@ import type {
   ProfileMedia,
   ProfileSection,
   PublicProfileReview,
+  PublicProfileSummary,
 } from "@/types/database";
 
 interface PublicProfileViewProps {
@@ -52,6 +57,7 @@ interface PublicProfileViewProps {
   accountType?: AccountType;
   isPremiumActive?: boolean;
   lastVerifiedDate?: string | null;
+  relatedProfiles?: PublicProfileSummary[];
   onContactTrackProfileId?: string;
   profileReviews?: {
     isAuthenticated: boolean;
@@ -73,6 +79,7 @@ export function PublicProfileView({
   accountType,
   isPremiumActive = false,
   lastVerifiedDate = null,
+  relatedProfiles = [],
   profileReviews,
 }: PublicProfileViewProps) {
   const safeCoverUrl = sanitizeExternalUrl(profile.cover_url);
@@ -86,6 +93,8 @@ export function PublicProfileView({
   const gallery = media.filter((m) => m.media_type === "gallery");
   const isVerified = profile.verification_status === "verified";
   const categorySlug = category?.slug ?? "business";
+  const theme = getCategoryVisualTheme(categorySlug);
+  const CategoryIcon = theme.Icon;
   const isPersonProfile = categorySlug === "individual" || categorySlug === "doctor";
   const publicFields = fieldValues.filter((fv) => {
     if (!fv.field?.is_public) return false;
@@ -143,36 +152,54 @@ export function PublicProfileView({
       )}
 
       {/* Cover Banner */}
-      <div className="relative h-48 w-full bg-gradient-to-r from-navy-900 via-navy-800 to-royal-900 sm:h-64">
-        {safeCoverUrl && (
+      <div className={`relative h-52 w-full overflow-hidden bg-gradient-to-br ${theme.coverGradient} sm:h-72`}>
+        {safeCoverUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={safeCoverUrl}
             alt={`${profile.display_name} cover banner`}
-            className="h-full w-full object-cover opacity-85"
+            className="h-full w-full object-cover opacity-90"
           />
+        ) : (
+          <div className={`h-full w-full ${theme.coverGlow}`} />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-navy-900/70 to-transparent" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy-900/75 via-navy-900/20 to-transparent" />
       </div>
 
-      <div className="mx-auto -mt-14 max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto -mt-16 max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Identity Header Card */}
-        <Card className="relative overflow-hidden border-slate-200 shadow-md">
+        <Card className="relative overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-lg">
+          <div
+            aria-hidden="true"
+            className={`h-1.5 w-full bg-gradient-to-r ${theme.accentBarClasses}`}
+          />
           <CardContent className="p-6 sm:p-8">
-            <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
               <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                <MemberAvatar
-                  src={profile.logo_url}
-                  name={profile.display_name}
-                  accountType={accountType ?? (isPersonProfile ? "individual" : "business")}
-                  isPremiumActive={isPremiumActive}
-                  size="xl"
-                  shape={isPersonProfile ? "circle" : "rounded"}
-                />
+                <div
+                  className={`w-fit bg-white p-1.5 shadow-md ring-1 ring-slate-200/80 ${
+                    isPersonProfile ? "rounded-full" : "rounded-[20px]"
+                  }`}
+                >
+                  <MemberAvatar
+                    src={profile.logo_url}
+                    name={profile.display_name}
+                    accountType={accountType ?? (isPersonProfile ? "individual" : "business")}
+                    isPremiumActive={isPremiumActive}
+                    size="xl"
+                    shape={isPersonProfile ? "circle" : "rounded"}
+                  />
+                </div>
 
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="royal">{category?.singular_name || "Profile"}</Badge>
+                    <Badge
+                      variant="outline"
+                      className={`gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${theme.pillClasses}`}
+                    >
+                      <CategoryIcon className="h-3.5 w-3.5" />
+                      {category?.singular_name || "Profile"}
+                    </Badge>
                     <Badge variant="outline" className="font-mono text-[11px]">
                       ID: {profile.biznex_id}
                     </Badge>
@@ -241,20 +268,31 @@ export function PublicProfileView({
                 </div>
               </div>
 
-              {safeWebsite && (
-                <ContactTrackLink
-                  profileId={profile.id}
-                  isPreview={isPreview}
-                  href={safeWebsite}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-royal-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-royal-700"
-                >
-                  <Globe className="h-4 w-4" />
-                  {categorySlug === "individual" ? "Website / Portfolio" : "Official Website"}
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </ContactTrackLink>
-              )}
+              <div className="flex flex-wrap items-center gap-2.5 lg:shrink-0">
+                {safeWebsite && (
+                  <ContactTrackLink
+                    profileId={profile.id}
+                    isPreview={isPreview}
+                    href={safeWebsite}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-royal-700"
+                  >
+                    <Globe className="h-4 w-4" />
+                    {categorySlug === "individual" ? "Website / Portfolio" : "Official Website"}
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </ContactTrackLink>
+                )}
+                {!isPreview && profileReviews && (
+                  <a
+                    href="#reviews"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-navy-800 transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-900"
+                  >
+                    <Star className="h-4 w-4 text-gold-500" />
+                    Reviews ({profileReviews.initialReviews.length})
+                  </a>
+                )}
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -1647,6 +1685,34 @@ export function PublicProfileView({
             initialReviews={profileReviews.initialReviews}
             initialMyReview={profileReviews.initialMyReview}
           />
+        )}
+
+        {!isPreview && relatedProfiles.length > 0 && (
+          <section className="mt-12 border-t border-slate-200 pt-10">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-royal-600">
+                  Discover More in {category?.name || "Directory"}
+                </p>
+                <h2 className="mt-1 font-serif text-2xl font-bold text-navy-900">
+                  Related {category?.name || "Profiles"}
+                </h2>
+              </div>
+              {category?.slug && (
+                <Link
+                  href={`/categories/${category.slug}`}
+                  className="text-sm font-semibold text-royal-600 hover:text-royal-700 hover:underline"
+                >
+                  Browse all {category.name} &rarr;
+                </Link>
+              )}
+            </div>
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {relatedProfiles.map((rel) => (
+                <PublicProfileCard key={rel.id} profile={rel} />
+              ))}
+            </div>
+          </section>
         )}
       </div>
     </div>

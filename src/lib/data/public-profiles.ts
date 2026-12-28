@@ -150,8 +150,51 @@ export interface SearchFilters {
   state?: string;
   industry?: string;
   verifiedOnly?: boolean;
+  sort?: "featured_first" | "recent" | "view_count";
   page?: number;
   pageSize?: number;
+}
+
+export async function getPublishedCategoryCountsMap(): Promise<Record<string, number>> {
+  if (!isSupabaseConfigured()) return {};
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc("get_published_category_counts");
+    if (error) return {};
+    const counts: Record<string, number> = {};
+    for (const row of (data ?? []) as Array<{ slug: string; published_count: number }>) {
+      if (row.slug) {
+        counts[row.slug] = Number(row.published_count ?? 0);
+      }
+    }
+    return counts;
+  } catch {
+    return {};
+  }
+}
+
+export async function getRelatedPublishedProfiles(
+  categorySlug: string,
+  excludeProfileId: string,
+  limit = 3
+): Promise<PublicProfileSummary[]> {
+  if (!isSupabaseConfigured() || !categorySlug) return [];
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc("get_public_profiles", {
+      p_category_slug: categorySlug,
+      p_sort: "featured_first",
+      p_limit: limit + 2,
+      p_offset: 0,
+    });
+    if (error) return [];
+    return ((data ?? []) as PublicProfileRpcRow[])
+      .map(mapRpcRowToSummary)
+      .filter((item) => item.id !== excludeProfileId)
+      .slice(0, limit);
+  } catch {
+    return [];
+  }
 }
 
 export async function searchPublishedProfiles(filters: SearchFilters): Promise<{
@@ -178,7 +221,7 @@ export async function searchPublishedProfiles(filters: SearchFilters): Promise<{
       p_state: filters.state && filters.state !== "all" ? filters.state : null,
       p_industry: filters.industry?.trim() || null,
       p_verified_only: Boolean(filters.verifiedOnly),
-      p_sort: "featured_first",
+      p_sort: filters.sort || "featured_first",
       p_limit: pageSize,
       p_offset: offset,
     });

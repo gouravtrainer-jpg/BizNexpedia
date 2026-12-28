@@ -1,0 +1,28 @@
+export default function CategoryLoading() {
+  return (
+    <div className="min-h-screen bg-slate-50/90">
+      <div className="h-52 w-full bg-navy-900/95" />
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="flex h-[360px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
+            >
+              <div className="h-32 w-full bg-slate-200/80 motion-safe:animate-pulse" />
+              <div className="px-5 pb-5">
+                <div className="-mt-9 mb-4 h-16 w-16 rounded-full border-4 border-white bg-slate-200 motion-safe:animate-pulse" />
+                <div className="h-5 w-3/4 rounded bg-slate-200 motion-safe:animate-pulse" />
+                <div className="mt-2 h-3.5 w-1/2 rounded bg-slate-100 motion-safe:animate-pulse" />
+                <div className="mt-4 space-y-2">
+                  <div className="h-3 w-full rounded bg-slate-100 motion-safe:animate-pulse" />
+                  <div className="h-3 w-5/6 rounded bg-slate-100 motion-safe:animate-pulse" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
