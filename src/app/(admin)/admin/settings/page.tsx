@@ -46,7 +46,7 @@ export default async function AdminSettingsPage() {
             Account Subscriptions &amp; Media Limits (Individual &amp; Business)
           </CardTitle>
           <CardDescription>
-            Controls authoritative server-side Razorpay checkout prices (defaults: ₹299/yr Individual, ₹499/yr Business), subscription validity days, and Free/Premium media limits.
+            Controls authoritative server-side Razorpay checkout prices (production: ₹399/yr Individual, ₹599/yr Business), subscription validity days, and Free/Premium media limits.
           </CardDescription>
         </CardHeader>
         <CardContent>

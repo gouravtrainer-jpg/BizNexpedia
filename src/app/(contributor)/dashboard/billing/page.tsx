@@ -238,26 +238,32 @@ export default async function ContributorBillingPage({
                   <div className="flex justify-between">
                     <span>Selected Plan</span>
                     <span className="font-medium capitalize text-navy-900">
-                      {entitlement.accountType} Premium
+                      {entitlement.accountType} Premium ({entitlement.validityDays} days)
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Base Price</span>
+                    <span>Base Price (INR)</span>
                     <span>{formatInrFromPaise(upgradeTax.baseAmountPaise, true)}</span>
                   </div>
-                  {upgradeTax.taxAmountPaise > 0 && (
-                    <div className="flex justify-between">
-                      <span>Taxes ({upgradeTax.taxPercent}%)</span>
-                      <span>{formatInrFromPaise(upgradeTax.taxAmountPaise, true)}</span>
-                    </div>
-                  )}
+                  <div className="flex justify-between">
+                    <span>Applicable Taxes ({upgradeTax.taxPercent}% GST)</span>
+                    <span>
+                      {upgradeTax.taxAmountPaise > 0
+                        ? formatInrFromPaise(upgradeTax.taxAmountPaise, true)
+                        : "₹0 (Included)"}
+                    </span>
+                  </div>
                   <div className="flex justify-between border-t border-royal-200/70 pt-1 font-semibold text-navy-900">
                     <span>Total Payable</span>
                     <span>{formatInrFromPaise(upgradeTax.totalAmountPaise, true)}</span>
                   </div>
                   <p className="pt-1 text-[11px] text-slate-500">
                     Customer: {ctx.profile?.full_name || "Member"} ({ctx.email}) · UPI, Cards,
-                    NetBanking &amp; Wallets supported.
+                    NetBanking &amp; Wallets supported · Support:{" "}
+                    <a href={`mailto:${supportEmail}`} className="text-royal-600 hover:underline">
+                      {supportEmail}
+                    </a>
+                    .
                   </p>
                 </div>
                 <RazorpayCheckoutButton

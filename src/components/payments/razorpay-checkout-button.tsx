@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CreditCard, Loader2 } from "lucide-react";
@@ -185,6 +186,20 @@ export function RazorpayCheckoutButton({
       </Button>
       {notice && <p className="text-xs text-amber-700">{notice}</p>}
       {error && <p className="text-xs text-red-600">{error}</p>}
+      <p className="text-[11px] leading-relaxed text-slate-500">
+        365-day annual digital plan (INR, no auto-renewal). Activates upon confirmed Razorpay capture.{" "}
+        <Link href="/refund-policy" className="text-royal-600 hover:underline">
+          Refund Policy
+        </Link>{" "}
+        ·{" "}
+        <Link href="/cancellation-policy" className="text-royal-600 hover:underline">
+          Cancellation Policy
+        </Link>{" "}
+        ·{" "}
+        <Link href="/terms" className="text-royal-600 hover:underline">
+          Terms
+        </Link>
+      </p>
     </div>
   );
 }

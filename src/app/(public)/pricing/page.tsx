@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Pricing & Plans (INR)",
   description:
-    "Simple Free and Annual Premium plans for Individual (₹299/year) and Business (₹499/year) accounts on BizNexpedia.",
+    "Simple Free (₹0) and Annual Premium plans in INR for Individual (₹399/year) and Business (₹599/year) accounts with 365-day validity on BizNexpedia.",
 };
 
 export default async function PricingPage() {
@@ -267,8 +267,29 @@ export default async function PricingPage() {
                   Editorial Independence &amp; Expiry Policy
                 </h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  Subscriptions never buy or guarantee editorial approval. All public articles and profiles require editor/admin approval. When Premium expires, stored contact data and approved public articles remain preserved while contact visibility automatically reverts to Free.
+                  Subscriptions activate only after confirmed Razorpay capture or verified manual admin confirmation and remain valid for {validity} days (no auto-recurring debit). Subscriptions never buy or guarantee editorial approval or verification badges. When Premium expires, stored contact data and approved articles remain preserved while visibility reverts to Free. Questions?{" "}
+                  <a href="mailto:hello@biznexpedia.com" className="font-medium text-royal-600 hover:underline">
+                    hello@biznexpedia.com
+                  </a>{" "}
+                  (Mon–Sat, 10:00 AM–6:30 PM IST).
                 </p>
+                <div className="mt-3 flex flex-wrap gap-3 text-xs">
+                  <Link href="/refund-policy" className="font-medium text-royal-600 hover:underline">
+                    Refund Policy
+                  </Link>
+                  <Link href="/cancellation-policy" className="font-medium text-royal-600 hover:underline">
+                    Cancellation Policy
+                  </Link>
+                  <Link href="/terms" className="font-medium text-royal-600 hover:underline">
+                    Terms &amp; Conditions
+                  </Link>
+                  <Link href="/privacy" className="font-medium text-royal-600 hover:underline">
+                    Privacy Policy
+                  </Link>
+                  <Link href="/disclaimer" className="font-medium text-royal-600 hover:underline">
+                    Disclaimer
+                  </Link>
+                </div>
               </div>
             </div>
             <Button asChild variant="outline" className="shrink-0">

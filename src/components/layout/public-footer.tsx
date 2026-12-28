@@ -3,6 +3,7 @@ import {
   BookOpen,
   ChevronRight,
   Compass,
+  FileText,
   Globe,
   Headset,
   Mail,
@@ -17,10 +18,16 @@ const EXPLORE_LINKS = [
 ] as const;
 
 const SUPPORT_LINKS = [
-  { label: "Contact", href: "/contact" },
-  { label: "Help & Support", href: "/about" },
+  { label: "Contact Us", href: "/contact" },
+  { label: "About Us", href: "/about" },
   { label: "Privacy Policy", href: "/privacy" },
   { label: "Terms & Conditions", href: "/terms" },
+] as const;
+
+const POLICY_LINKS = [
+  { label: "Refund Policy", href: "/refund-policy" },
+  { label: "Cancellation Policy", href: "/cancellation-policy" },
+  { label: "Disclaimer", href: "/disclaimer" },
 ] as const;
 
 function LinkedInIcon({ className }: { className?: string }) {
@@ -178,41 +185,66 @@ export function PublicFooter() {
             </div>
           </div>
 
-          {/* Column 2: Website Navigation (Explore & Support) */}
-          <nav
-            aria-label="Footer Navigation"
-            className="grid grid-cols-2 gap-8 sm:gap-12 md:col-span-7 lg:col-span-7"
-          >
-            <div>
-              <h3 className="flex items-center gap-2 text-sm font-bold tracking-wide text-white">
-                <Compass className="h-4 w-4 shrink-0 text-gold-300" aria-hidden="true" />
-                <span>Explore</span>
-              </h3>
-              <ul className="mt-4 space-y-2.5 text-sm">
-                {EXPLORE_LINKS.map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      className="group inline-flex items-center gap-2 text-slate-200 transition-colors duration-200 hover:text-gold-300"
-                    >
-                      <ChevronRight
-                        className="h-3.5 w-3.5 shrink-0 text-gold-400 transition-transform duration-200 group-hover:translate-x-0.5"
-                        aria-hidden="true"
-                      />
-                      <span>{item.label}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {/* Column 2: Website Navigation (Explore, Support & Policies) */}
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-3 md:col-span-7 lg:col-span-7">
+            <nav
+              aria-label="Footer Navigation"
+              className="grid grid-cols-2 gap-8 sm:col-span-2 sm:gap-10"
+            >
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-bold tracking-wide text-white">
+                  <Compass className="h-4 w-4 shrink-0 text-gold-300" aria-hidden="true" />
+                  <span>Explore</span>
+                </h3>
+                <ul className="mt-4 space-y-2.5 text-sm">
+                  {EXPLORE_LINKS.map((item) => (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        className="group inline-flex items-center gap-2 text-slate-200 transition-colors duration-200 hover:text-gold-300"
+                      >
+                        <ChevronRight
+                          className="h-3.5 w-3.5 shrink-0 text-gold-400 transition-transform duration-200 group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        />
+                        <span>{item.label}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-            <div>
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-bold tracking-wide text-white">
+                  <Headset className="h-4 w-4 shrink-0 text-gold-300" aria-hidden="true" />
+                  <span>Support</span>
+                </h3>
+                <ul className="mt-4 space-y-2.5 text-sm">
+                  {SUPPORT_LINKS.map((item) => (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        className="group inline-flex items-center gap-2 text-slate-200 transition-colors duration-200 hover:text-gold-300"
+                      >
+                        <ChevronRight
+                          className="h-3.5 w-3.5 shrink-0 text-gold-400 transition-transform duration-200 group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        />
+                        <span>{item.label}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </nav>
+
+            <div aria-label="Policies and Compliance">
               <h3 className="flex items-center gap-2 text-sm font-bold tracking-wide text-white">
-                <Headset className="h-4 w-4 shrink-0 text-gold-300" aria-hidden="true" />
-                <span>Support</span>
+                <FileText className="h-4 w-4 shrink-0 text-gold-300" aria-hidden="true" />
+                <span>Policies</span>
               </h3>
               <ul className="mt-4 space-y-2.5 text-sm">
-                {SUPPORT_LINKS.map((item) => (
+                {POLICY_LINKS.map((item) => (
                   <li key={item.href}>
                     <Link
                       href={item.href}
@@ -236,9 +268,12 @@ export function PublicFooter() {
                   <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{supportEmail}</span>
                 </a>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Mon–Sat · 10:00 AM–6:30 PM IST
+                </p>
               </div>
             </div>
-          </nav>
+          </div>
         </div>
       </div>
 

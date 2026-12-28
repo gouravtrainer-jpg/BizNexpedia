@@ -117,7 +117,7 @@ export default async function ContributorEditArticlePage({
         submitDenialReason={
           accountEntitlement.canSubmitArticle
             ? null
-            : "Individual Free accounts can save drafts. Upgrade to Individual Premium (₹299/year) to submit for editorial review."
+            : "Individual Free accounts can save drafts. Upgrade to Individual Premium (₹399/year) to submit for editorial review."
         }
         canUploadMedia={ctx.isEditorialStaff ? true : entitlement.canUploadMedia}
         uploadDenialReason={

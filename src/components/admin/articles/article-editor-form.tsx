@@ -811,7 +811,7 @@ export function ArticleEditorForm({
               title={
                 !canSubmitArticle
                   ? submitDenialReason ||
-                    "Upgrade to Individual Premium (₹299/year) to submit drafts for editorial review."
+                    "Upgrade to Individual Premium (₹399/year) to submit drafts for editorial review."
                   : undefined
               }
               onClick={() => void triggerWorkflow("submit")}
@@ -829,7 +829,7 @@ export function ArticleEditorForm({
             <p className="font-semibold">Draft-Only Mode (Individual Free)</p>
             <p className="mt-0.5 text-xs text-amber-800">
               {submitDenialReason ||
-                "Individual Free accounts can create and save drafts. Upgrade to Individual Premium (₹299/year) to submit articles for editorial review."}
+                "Individual Free accounts can create and save drafts. Upgrade to Individual Premium (₹399/year) to submit articles for editorial review."}
             </p>
           </div>
           <Button asChild size="sm" variant="royal" className="shrink-0">

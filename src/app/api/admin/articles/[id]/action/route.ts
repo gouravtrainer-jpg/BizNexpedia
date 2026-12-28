@@ -95,7 +95,7 @@ export async function POST(
       return NextResponse.json(
         {
           error:
-            "Individual Free accounts can save article drafts. Upgrade to Individual Premium (₹299/year) or use a Business account to submit articles for editorial review.",
+            "Individual Free accounts can save article drafts. Upgrade to Individual Premium (₹399/year) or use a Business account to submit articles for editorial review.",
         },
         { status: 403 }
       );

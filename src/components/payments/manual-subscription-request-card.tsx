@@ -442,6 +442,25 @@ export function ManualSubscriptionRequestCard({
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 Submit Payment Verification Request
               </Button>
+              <p className="text-[11px] leading-relaxed text-slate-500">
+                365-day annual digital subscription (INR, no auto-renewal). Activates after manual verification by our support desk (
+                <a href={`mailto:${supportEmail}`} className="text-royal-600 hover:underline">
+                  {supportEmail}
+                </a>
+                ). Review our{" "}
+                <Link href="/refund-policy" className="text-royal-600 hover:underline">
+                  Refund Policy
+                </Link>
+                ,{" "}
+                <Link href="/cancellation-policy" className="text-royal-600 hover:underline">
+                  Cancellation Policy
+                </Link>
+                , and{" "}
+                <Link href="/terms" className="text-royal-600 hover:underline">
+                  Terms
+                </Link>
+                .
+              </p>
             </form>
           )
         )}

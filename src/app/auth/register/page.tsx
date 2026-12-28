@@ -150,7 +150,7 @@ function RegisterFormInner() {
                       }`}
                     >
                       <p className="text-sm font-semibold">Individual</p>
-                      <p className="text-[11px] text-slate-500">Free ₹0 · Premium ₹299/yr</p>
+                      <p className="text-[11px] text-slate-500">Free ₹0 · Premium ₹399/yr</p>
                     </button>
                     <button
                       type="button"
@@ -163,7 +163,7 @@ function RegisterFormInner() {
                       }`}
                     >
                       <p className="text-sm font-semibold">Business</p>
-                      <p className="text-[11px] text-slate-500">Free ₹0 · Premium ₹499/yr</p>
+                      <p className="text-[11px] text-slate-500">Free ₹0 · Premium ₹599/yr</p>
                     </button>
                   </div>
                 </div>

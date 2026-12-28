@@ -75,7 +75,7 @@ export default async function ContributorAuthorArticlesPage() {
         ? "Additional article image uploads require an active Premium subscription."
         : "Approved author privileges are required before uploading article images.");
   const submitReason = !accountEntitlement.canSubmitArticle
-    ? "Individual Free accounts can save article drafts. Upgrade to Individual Premium (₹299/year) to submit articles for editorial review."
+    ? "Individual Free accounts can save article drafts. Upgrade to Individual Premium (₹399/year) to submit articles for editorial review."
     : null;
 
   return (
@@ -89,7 +89,7 @@ export default async function ContributorAuthorArticlesPage() {
             <p className="mt-1 text-xs text-slate-600">
               {accountEntitlement.canSubmitArticle
                 ? "You can create, save drafts, and submit articles for editorial review. Publication requires editor/admin approval."
-                : "Individual Free accounts can create and save drafts. Upgrade to Individual Premium (₹299/year) to submit articles for review."}
+                : "Individual Free accounts can create and save drafts. Upgrade to Individual Premium (₹399/year) to submit articles for review."}
             </p>
           </div>
           {!accountEntitlement.isPremiumActive && (

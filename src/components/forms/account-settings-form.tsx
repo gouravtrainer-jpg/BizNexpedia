@@ -380,8 +380,8 @@ export function AccountSettingsForm({
                   id="acct-type"
                   value={
                     accountType === "business"
-                      ? "Business Account (Free ₹0 · Premium ₹499/yr)"
-                      : "Individual Account (Free ₹0 · Premium ₹299/yr)"
+                      ? "Business Account (Free ₹0 · Premium ₹599/yr)"
+                      : "Individual Account (Free ₹0 · Premium ₹399/yr)"
                   }
                   disabled
                   className="bg-slate-100 text-slate-700"

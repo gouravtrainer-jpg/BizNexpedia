@@ -8,10 +8,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 const TOPICS = [
-  { value: "general", label: "General Platform Inquiry" },
-  { value: "editorial", label: "Editorial & Profile Review" },
-  { value: "verification", label: "Independent Verification Help" },
-  { value: "billing", label: "Billing, INR Plans & Razorpay Support" },
+  { value: "general", label: "General Platform Enquiries" },
+  { value: "registration", label: "Profile Registration" },
+  { value: "editorial", label: "Profile Editorial Review" },
+  { value: "verification", label: "Profile Verification" },
+  { value: "billing", label: "Subscription & Billing (INR)" },
+  { value: "razorpay", label: "Razorpay Payment Issues" },
+  { value: "refund_cancellation", label: "Refund & Cancellation Requests" },
+  { value: "articles", label: "Article Submission & Publishing" },
+  { value: "technical", label: "Technical Support" },
   { value: "correction", label: "Report a Factual Correction" },
   { value: "partnerships", label: "Institutional & Association Partnerships" },
 ] as const;
