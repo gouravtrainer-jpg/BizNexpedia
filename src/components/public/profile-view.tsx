@@ -29,7 +29,7 @@ import { extractDoctorViewData } from "@/lib/profiles/doctor";
 import { extractIndividualViewData } from "@/lib/profiles/individual";
 import { extractBrandViewData } from "@/lib/profiles/brand";
 import { formatIstDateTime } from "@/lib/india/constants";
-import { sanitizeExternalUrl } from "@/lib/utils";
+import { buildWhatsappHref, sanitizeExternalUrl } from "@/lib/utils";
 import type {
   AccountType,
   Category,
@@ -60,15 +60,6 @@ interface PublicProfileViewProps {
     initialReviews: PublicProfileReview[];
     initialMyReview?: PublicProfileReview | null;
   };
-}
-
-function buildWhatsappHref(raw?: string): string | null {
-  if (!raw || !raw.trim()) return null;
-  const trimmed = raw.trim();
-  const url = sanitizeExternalUrl(trimmed);
-  if (url) return url;
-  const digits = trimmed.replace(/[^0-9]/g, "");
-  return digits.length >= 6 ? `https://wa.me/${digits}` : null;
 }
 
 export function PublicProfileView({
