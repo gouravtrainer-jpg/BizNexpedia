@@ -138,7 +138,7 @@ export function MemberAvatar({
     >
       <span
         className={cn(
-          "flex h-full w-full items-center justify-center overflow-hidden border border-slate-200 bg-slate-100 text-navy-900",
+          "flex h-full w-full items-center justify-center overflow-hidden border border-slate-200 bg-white text-navy-900",
           isPremiumActive && "border-white bg-white",
           radiusClass
         )}

@@ -81,7 +81,7 @@ export function GoldSquareAvatar({
       }}
     >
       <div className="flex h-full w-full items-center justify-center rounded-[11px] bg-white p-[2.5px] ring-1 ring-[#A67C22]/30">
-        <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-[9px] bg-[#102B59]">
+        <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-[9px] bg-white">
           {safeSrc && !imgFailed ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img

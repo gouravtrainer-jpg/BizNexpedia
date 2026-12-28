@@ -278,7 +278,7 @@ describe("Premium Profile Discovery & Directory UI Redesign", () => {
       );
     }
 
-    // Uploaded cover banner + uploaded square profile photo preserve object-cover
+    // Uploaded cover banner + uploaded square profile photo preserve true colors on bg-white with no dark overlay
     const uploadedHtml = renderToStaticMarkup(
       React.createElement(PublicProfileCard, {
         profile: makeSummary("brand", {
@@ -292,5 +292,8 @@ describe("Premium Profile Discovery & Directory UI Redesign", () => {
     expect(uploadedHtml).toContain('src="https://cdn.example.com/brand-cover.jpg"');
     expect(uploadedHtml).toContain('src="https://cdn.example.com/brand-logo.png"');
     expect(uploadedHtml).toContain("object-cover");
+    expect(uploadedHtml).toContain("rounded-[9px] bg-white");
+    expect(uploadedHtml).not.toContain('data-default-banner="dark-navy"');
+    expect(uploadedHtml).not.toContain("rounded-[9px] bg-[#102B59]");
   });
 });
