@@ -1,7 +1,7 @@
 # BizNexpedia — Final Test & Verification Report
 
 - **Date:** 2026-12-28
-- **Code Release on GitHub `main`:** `03c0c15` (Dual Payment Gateway + Manual/Razorpay UI, Admin Ledger/CSV/Refunds, Receipts, Key Match Guard; live Hostinger pending rebuild)
+- **Code Release on GitHub `main` & Hostinger:** `03c0c15` pushed and verified live on Hostinger (`/pricing` GST/manual badges live, `/api/admin/payments/refund` -> `401`)
 - **Target Project:** `kgqkvetdhtvlkvktdind` / `https://biznexpedia.com`
 
 ---
@@ -34,6 +34,7 @@ Executed inside Standard Sandbox Mode (outbound network disabled):
 
 Executed read-only against live `https://biznexpedia.com` and live Supabase (`kgqkvetdhtvlkvktdind`, `2026-12-28`):
 - **`GET https://biznexpedia.com/api/health`:** **200 PASS** (`ok: true`, `databaseConfigured: true`, `databaseReachable: true`, `emailConfigured: true`, `cronConfigured: true`, `paymentMode: "manual"`, `razorpayConfigured: false`, `webhookConfigured: false`, `rateLimitBackend: "supabase_postgres"`).
+- **Hostinger Live Deployment Confirmed (`2026-12-28`):** `pricing_has_gst_badge=True`, `pricing_has_manual_badge=True`, `POST /api/admin/payments/refund` -> `401` (new route live & secured), `HSTS`, `XFO: DENY`, `nosniff`, `CSP` active; `/dashboard/billing` & `/admin/payments` -> `307`.
 - **23 Public Routes Verified Live (`HTTP 200`):** `/`, `/explore`, `/pricing`, `/articles`, `/contact`, `/about`, `/services`, `/privacy`, `/terms`, `/sitemap.xml`, `/robots.txt`, `/auth/login`, `/auth/register`, `/categories/individual`, `/categories/business`, `/categories/brand`, `/categories/organisation`, `/categories/institution`, `/categories/doctor`, `/profiles/dr-rajesh-kulkarni-4ad82a`, `/profiles/shridha-brandlift-technologies-1871ac`, `/profiles/vaibhav-gadhave-998fcc`, `/articles/next-chapter-of-upi-scaling-digital-payments-globally`; Doctor registration fields stay hidden (`doc_leaks_reg_number=False`).
 - **Live Supabase Parity (`kgqkvetdhtvlkvktdind`):** **PASS** (`17/17` migrations applied through `202612280002_dual_payment_gateway` at `20261228060045`, `43/43` `public` tables with RLS enabled, `6` categories [`IND=27`, `BIZ=6`, `BRD=33`, `ORG=5`, `INS=5`, `DOC=15` (3 private)], `3` storage buckets & `10` policies, `4` published profiles, `2` published articles, `11` users, zero new security warnings).
 

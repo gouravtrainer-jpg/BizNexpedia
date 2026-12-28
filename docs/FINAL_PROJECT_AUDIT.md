@@ -1,7 +1,7 @@
 # BizNexpedia — Final Project Audit
 
 - **Project:** BizNexpedia (`https://biznexpedia.com`)
-- **Repository:** `https://github.com/gouravtrainer-jpg/BizNexpedia.git` (`main`, latest code commit `03c0c15` pushed; live Hostinger still serving pre-`03c0c15` build pending Hostinger rebuild)
+- **Repository:** `https://github.com/gouravtrainer-jpg/BizNexpedia.git` (`main`, latest code commit `03c0c15` pushed & verified live on Hostinger: `/pricing` GST/manual badges live, `POST /api/admin/payments/refund` -> `401`)
 - **Supabase Project:** `Nexpediawebsite` (`kgqkvetdhtvlkvktdind`, `ap-south-1`, PostgreSQL `17.12.0.002`)
 - **Hosting Target:** Hostinger Managed Node.js (`engines.node >= 22.0.0`, Next.js `15.5.31`, React `19`, TypeScript)
 - **Audit Date:** 2026-12-28

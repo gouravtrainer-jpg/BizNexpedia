@@ -6,33 +6,29 @@
 
 ---
 
-## Summary of Completed vs Externally Blocked Items
+## Completed Items Summary (`PASS`)
 
-- **Completed Locally & Verified (`PASS`):** Full Dual Payment architecture (`manual`, `razorpay`, `both`), Key ID mismatch guard, tax/GST breakdown, 15-min duplicate order reuse, live `payments.fetch` & `authorized` (`202`) checks, all 6 webhook handlers, Admin Refunds/Reconciliation/Search/Filters/CSV Export, 6 KPIs, `/pricing` dual mode & GST display, `/dashboard/billing` Activation/Expiry dates + printable Receipts, and `31/31` test files (`158/158` tests) + `tsc` + `next lint` + `next build`.
-- **Completed on Production Database (`PASS`):** Migration `202612280002_dual_payment_gateway` applied and verified on `kgqkvetdhtvlkvktdind` (`version: 20261228060045`, 17/17 migrations synced, `individual`/`business`/`brand`/`organisation`/`institution`/`doctor` active, RLS `true`).
+- **Source Code, Build & Automated Suite:** All checks passed (`npm run typecheck`, `npm run lint`, `31/31` test files / `158/158` tests, `npm run build` `46/46` routes, local `next start` probe).
+- **Supabase Production DB (`kgqkvetdhtvlkvktdind`):** `17/17` migrations synced (`20261228060045`), `43/43` RLS tables, `3` storage buckets + `10` policies, all `6` profile categories active (`IND=27`, `BIZ=6`, `BRD=33`, `ORG=5`, `INS=5`, `DOC=15`), existing data preserved.
+- **GitHub & Hostinger App Rollout:** Pushed to `origin/main` and verified live on `https://biznexpedia.com` (`/pricing` updated GST/manual badges live; `POST /api/admin/payments/refund` -> `401` confirming new routes live; `HSTS`/`XFO`/`nosniff`/`CSP` headers active).
 
 ---
 
-## External Blockers Requiring Owner Dashboard Action
+## Remaining External Dashboard Blockers
 
-### 1. Hostinger Environment Variables (`PAYMENT_MODE=both` & Razorpay Live/Test Credentials)
-- **Status:** `BLOCKED (No Hostinger hPanel / Live Secret Access)`
-- **Observed Live State:** `https://biznexpedia.com/api/health` reports `"paymentMode": "manual"`, `"razorpayConfigured": false`, `"webhookConfigured": false`; local `.env.local` has placeholders/empty values for `NEXT_PUBLIC_RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, and `CRON_SECRET`.
-- **Action Required in Hostinger hPanel:** Configure real Razorpay credentials securely (Test keys first for Phase 13 QA, then Live `rzp_live_*` keys for Phase 14 Go-Live), ensuring `RAZORPAY_KEY_ID` and `NEXT_PUBLIC_RAZORPAY_KEY_ID` match identically.
+### 1. Hostinger Environment Variables (`PAYMENT_MODE=both` & Razorpay Keys)
+- **Status:** **BLOCKED** (Requires Hostinger hPanel Access)
+- **Observed Live State:** `GET https://biznexpedia.com/api/health` currently reports `paymentMode: "manual"`, `razorpayConfigured: false`, `webhookConfigured: false`.
+- **Action Required:** Configure `PAYMENT_MODE=both`, matching `RAZORPAY_KEY_ID` & `NEXT_PUBLIC_RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, and `CRON_SECRET` in Hostinger hPanel (Test keys first, then Live `rzp_live_*` keys), then restart the Node.js app.
 
 ### 2. Razorpay Dashboard Webhook Configuration
-- **Status:** `BLOCKED (Requires Razorpay Merchant Dashboard Access)`
-- **Action Required:** Configure `https://biznexpedia.com/api/webhooks/razorpay` in Razorpay Webhooks (Test Mode first, then Live Mode) subscribed to `payment.authorized`, `payment.captured`, `order.paid`, `payment.failed`, `refund.created`, and `refund.processed`, using the exact secret stored in `RAZORPAY_WEBHOOK_SECRET`.
+- **Status:** **BLOCKED** (Requires Razorpay Merchant Dashboard Access)
+- **Action Required:** Add `https://biznexpedia.com/api/webhooks/razorpay` in Razorpay Webhooks (Test Mode first, then Live Mode) subscribed to `payment.authorized`, `payment.captured`, `order.paid`, `payment.failed`, `refund.created`, and `refund.processed` using the same secret set in `RAZORPAY_WEBHOOK_SECRET`.
 
-### 3. Hostinger Managed Node.js Deployment & Browser Verification
-- **Status:** `BLOCKED (No Hostinger API/SSH/hPanel Access & Chrome Remote Debugging Disabled)`
-- **Observed State:** Browser DevTools failed to attach to Chrome (`DevToolsActivePort` missing; `chrome://inspect/#remote-debugging` not enabled). No Hostinger CLI/MCP/API token exists in the workspace.
-- **Action Required:** Trigger/verify Hostinger deployment of `origin/main` (`npm install && npm run build && npm run start` on Node.js 22 LTS), inspect runtime logs, and optionally enable `chrome://inspect/#remote-debugging` if you want automated browser QA after deployment.
+### 3. Live Razorpay Test-Mode / Live-Mode Transactions & Authenticated Browser QA
+- **Status:** **NOT TESTED** / **BLOCKED** (Requires Blockers 1 & 2 + QA session or `chrome://inspect/#remote-debugging`)
+- **Action Required:** After activating Test-Mode keys on Hostinger and enabling **Both Simultaneous** in `/admin/settings`, verify one Test checkout, failed payment, webhook retry, refund, and manual flow, then switch Hostinger to Live keys and run a controlled low-value check.
 
-### 4. End-to-End Live Test & Controlled Live Transaction Verification (Phases 13 & 15)
-- **Status:** `NOT TESTED (Blocked Until Blockers 1–3 Complete)`
-- **Action Required:** After Hostinger deploys with Test keys -> toggle **Both Simultaneous** in `/admin/settings` -> verify one Razorpay Test checkout, failed payment, webhook retry, refund, and manual request on `https://biznexpedia.com`, before switching Hostinger env vars to Live credentials and verifying one controlled low-value real transaction.
-
-### 5. Pre-Existing Supabase Auth Dashboard Warning (`auth_leaked_password_protection`)
-- **Status:** `BLOCKED (Requires Supabase Auth Dashboard Toggle)`
-- **Observed State:** Supabase Security Advisor reports HaveIBeenPwned leaked-password protection disabled on `kgqkvetdhtvlkvktdind` Auth settings. Enable under **Authentication -> Password Settings** in Supabase Dashboard.
+### 4. Supabase Auth Dashboard Setting (`auth_leaked_password_protection`)
+- **Status:** **BLOCKED** (Requires Supabase Dashboard Toggle)
+- **Action Required:** Enable **Leaked Password Protection** under `kgqkvetdhtvlkvktdind` -> Authentication -> Password Settings.
