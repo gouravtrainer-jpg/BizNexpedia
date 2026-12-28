@@ -20,9 +20,9 @@ export default function ExploreLoading() {
               key={idx}
               className="flex h-[360px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
             >
-              <div className="h-32 w-full bg-slate-200/80 motion-safe:animate-pulse" />
-              <div className="px-5 pb-5">
-                <div className="-mt-9 mb-4 h-16 w-16 rounded-full border-4 border-white bg-slate-200 motion-safe:animate-pulse" />
+              <div className="h-36 w-full bg-slate-200/80 motion-safe:animate-pulse" />
+              <div className="px-5 pb-5 sm:px-6 sm:pb-6">
+                <div className="-mt-11 mb-4 h-[88px] w-[88px] rounded-full border-4 border-white bg-slate-200 motion-safe:animate-pulse" />
                 <div className="h-5 w-3/4 rounded bg-slate-200 motion-safe:animate-pulse" />
                 <div className="mt-2 h-3.5 w-1/2 rounded bg-slate-100 motion-safe:animate-pulse" />
                 <div className="mt-4 space-y-2">
@@ -30,8 +30,8 @@ export default function ExploreLoading() {
                   <div className="h-3 w-5/6 rounded bg-slate-100 motion-safe:animate-pulse" />
                 </div>
                 <div className="mt-8 grid grid-cols-2 gap-2.5">
-                  <div className="h-9 rounded-lg bg-slate-200/80 motion-safe:animate-pulse" />
-                  <div className="h-9 rounded-lg bg-slate-100 motion-safe:animate-pulse" />
+                  <div className="h-10 rounded-xl bg-slate-200/80 motion-safe:animate-pulse" />
+                  <div className="h-10 rounded-xl bg-slate-100 motion-safe:animate-pulse" />
                 </div>
               </div>
             </div>

@@ -235,4 +235,58 @@ describe("Premium Profile Discovery & Directory UI Redesign", () => {
     expect(html).not.toContain("hidden-check@example.com");
     expect(html).not.toContain("9999999999");
   });
+
+  it("renders distinctive automatic category cover banners, uploaded cover overrides, circular white-ring avatars, and separated name/role blocks", () => {
+    const categories = [
+      { slug: "individual" as const, patternId: "bnp-cover-pattern-dots" },
+      { slug: "business" as const, patternId: "bnp-cover-pattern-grid" },
+      { slug: "brand" as const, patternId: "bnp-cover-pattern-waves" },
+      { slug: "organisation" as const, patternId: "bnp-cover-pattern-rings" },
+      { slug: "institution" as const, patternId: "bnp-cover-pattern-arches" },
+      { slug: "doctor" as const, patternId: "bnp-cover-pattern-pulse" },
+    ];
+
+    for (const { slug, patternId } of categories) {
+      const noCoverHtml = renderToStaticMarkup(
+        React.createElement(PublicProfileCard, {
+          profile: makeSummary(slug, {
+            cover_url: "",
+            logo_url: "",
+            display_name: "Dr. Rajesh Suryakant Kulkarni Deshmukh",
+            primary_industry_or_role:
+              "Senior Consultant Interventional Cardiologist & Structural Heart Specialist",
+            tagline: "Leading tertiary cardiac care across Maharashtra.",
+          }),
+        })
+      );
+
+      // Automatic distinctive default cover banner SVG pattern + initials fallback
+      expect(noCoverHtml).toContain(patternId);
+      expect(noCoverHtml).toContain("rounded-full bg-white p-1");
+      expect(noCoverHtml).toContain("h-20 w-20");
+      expect(noCoverHtml).toContain("DR");
+
+      // Separate block-level h3 name and separate p designation (never merged inline)
+      expect(noCoverHtml).toMatch(/<h3[^>]*>.*Dr\. Rajesh Suryakant Kulkarni Deshmukh.*<\/h3>/);
+      expect(noCoverHtml).toMatch(
+        /<p[^>]*>Senior Consultant Interventional Cardiologist &amp; Structural Heart Specialist<\/p>/
+      );
+    }
+
+    // Uploaded cover banner + uploaded circular profile photo preserve object-cover and skip pattern layer
+    const uploadedHtml = renderToStaticMarkup(
+      React.createElement(PublicProfileCard, {
+        profile: makeSummary("brand", {
+          cover_url: "https://cdn.example.com/brand-cover.jpg",
+          logo_url: "https://cdn.example.com/brand-logo.png",
+          display_name: "Shridha BrandLift Technologies",
+          primary_industry_or_role: "Digital Marketing & Brand Architecture",
+        }),
+      })
+    );
+    expect(uploadedHtml).toContain('src="https://cdn.example.com/brand-cover.jpg"');
+    expect(uploadedHtml).toContain('src="https://cdn.example.com/brand-logo.png"');
+    expect(uploadedHtml).toContain("object-cover");
+    expect(uploadedHtml).not.toContain("bnp-cover-pattern-waves");
+  });
 });

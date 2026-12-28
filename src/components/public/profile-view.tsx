@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ContactTrackLink } from "@/components/public/contact-track-link";
 import { PublicProfileCard } from "@/components/public/profile-card";
+import { ProfileCoverBanner } from "@/components/public/profile-cover-banner";
 import { ProfileReviewsSection } from "@/components/public/profile-reviews-section";
 import { MemberAvatar } from "@/components/shared/member-avatar";
 import { getCategoryVisualTheme } from "@/lib/data/category-themes";
@@ -82,7 +83,6 @@ export function PublicProfileView({
   relatedProfiles = [],
   profileReviews,
 }: PublicProfileViewProps) {
-  const safeCoverUrl = sanitizeExternalUrl(profile.cover_url);
   const safeWebsite = canDisplayPremiumContact ? sanitizeExternalUrl(profile.website_url) : null;
   const whatsappHref = canDisplayPremiumContact
     ? buildWhatsappHref(profile.social_links?.whatsapp)
@@ -152,18 +152,13 @@ export function PublicProfileView({
       )}
 
       {/* Cover Banner */}
-      <div className={`relative h-52 w-full overflow-hidden bg-gradient-to-br ${theme.coverGradient} sm:h-72`}>
-        {safeCoverUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={safeCoverUrl}
-            alt={`${profile.display_name} cover banner`}
-            className="h-full w-full object-cover opacity-90"
-          />
-        ) : (
-          <div className={`h-full w-full ${theme.coverGlow}`} />
-        )}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy-900/75 via-navy-900/20 to-transparent" />
+      <div className="relative h-52 w-full overflow-hidden sm:h-72">
+        <ProfileCoverBanner
+          coverUrl={profile.cover_url}
+          displayName={profile.display_name}
+          categorySlug={categorySlug}
+          imageClassName="opacity-95"
+        />
       </div>
 
       <div className="mx-auto -mt-16 max-w-6xl px-4 sm:px-6 lg:px-8">
