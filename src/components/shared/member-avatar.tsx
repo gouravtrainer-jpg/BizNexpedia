@@ -5,7 +5,7 @@ import { Building2, Check, User } from "lucide-react";
 import { cn, sanitizeExternalUrl } from "@/lib/utils";
 import type { AccountType } from "@/types/database";
 
-export type MemberAvatarSize = "xs" | "sm" | "md" | "lg" | "card" | "xl";
+export type MemberAvatarSize = "xs" | "sm" | "md" | "lg" | "xl";
 
 const SIZE_CLASSES: Record<
   MemberAvatarSize,
@@ -49,14 +49,6 @@ const SIZE_CLASSES: Record<
     badge: "h-5 w-5 bottom-0 right-0",
     badgeIcon: "h-3 w-3",
     ringPad: "p-[2.5px]",
-  },
-  card: {
-    outer: "h-20 w-20",
-    innerText: "text-xl",
-    icon: "h-8 w-8",
-    badge: "h-5 w-5 bottom-0.5 right-0.5",
-    badgeIcon: "h-3 w-3",
-    ringPad: "p-[3px]",
   },
   xl: {
     outer: "h-24 w-24",

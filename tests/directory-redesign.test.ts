@@ -232,21 +232,24 @@ describe("Premium Profile Discovery & Directory UI Redesign", () => {
     );
     expect(html).toContain("Related Doctors");
     expect(html).toContain("Sample doctor Entry");
+    expect(html).toContain('data-default-banner="dark-navy"');
+    expect(html).toContain("sm:h-[120px] sm:w-[120px]");
+    expect(html).toContain('data-avatar-frame="gold-square"');
     expect(html).not.toContain("hidden-check@example.com");
     expect(html).not.toContain("9999999999");
   });
 
-  it("renders distinctive automatic category cover banners, uploaded cover overrides, circular white-ring avatars, and separated name/role blocks", () => {
+  it("renders unified dark navy #102B59 default cover banners, square gold-framed 104x104 avatars, uploaded cover overrides, and separated name/role blocks across all 6 categories", () => {
     const categories = [
-      { slug: "individual" as const, patternId: "bnp-cover-pattern-dots" },
-      { slug: "business" as const, patternId: "bnp-cover-pattern-grid" },
-      { slug: "brand" as const, patternId: "bnp-cover-pattern-waves" },
-      { slug: "organisation" as const, patternId: "bnp-cover-pattern-rings" },
-      { slug: "institution" as const, patternId: "bnp-cover-pattern-arches" },
-      { slug: "doctor" as const, patternId: "bnp-cover-pattern-pulse" },
-    ];
+      "individual",
+      "business",
+      "brand",
+      "organisation",
+      "institution",
+      "doctor",
+    ] as const;
 
-    for (const { slug, patternId } of categories) {
+    for (const slug of categories) {
       const noCoverHtml = renderToStaticMarkup(
         React.createElement(PublicProfileCard, {
           profile: makeSummary(slug, {
@@ -260,10 +263,12 @@ describe("Premium Profile Discovery & Directory UI Redesign", () => {
         })
       );
 
-      // Automatic distinctive default cover banner SVG pattern + initials fallback
-      expect(noCoverHtml).toContain(patternId);
-      expect(noCoverHtml).toContain("rounded-full bg-white p-1");
-      expect(noCoverHtml).toContain("h-20 w-20");
+      // Consistent #102B59 dark navy default banner + gold square 104x104 avatar + initials fallback
+      expect(noCoverHtml).toContain('data-default-banner="dark-navy"');
+      expect(noCoverHtml).toContain("#102B59");
+      expect(noCoverHtml).toContain('data-avatar-frame="gold-square"');
+      expect(noCoverHtml).toContain("h-[104px] w-[104px]");
+      expect(noCoverHtml).toContain("#D4AF37");
       expect(noCoverHtml).toContain("DR");
 
       // Separate block-level h3 name and separate p designation (never merged inline)
@@ -273,7 +278,7 @@ describe("Premium Profile Discovery & Directory UI Redesign", () => {
       );
     }
 
-    // Uploaded cover banner + uploaded circular profile photo preserve object-cover and skip pattern layer
+    // Uploaded cover banner + uploaded square profile photo preserve object-cover
     const uploadedHtml = renderToStaticMarkup(
       React.createElement(PublicProfileCard, {
         profile: makeSummary("brand", {
@@ -287,6 +292,5 @@ describe("Premium Profile Discovery & Directory UI Redesign", () => {
     expect(uploadedHtml).toContain('src="https://cdn.example.com/brand-cover.jpg"');
     expect(uploadedHtml).toContain('src="https://cdn.example.com/brand-logo.png"');
     expect(uploadedHtml).toContain("object-cover");
-    expect(uploadedHtml).not.toContain("bnp-cover-pattern-waves");
   });
 });

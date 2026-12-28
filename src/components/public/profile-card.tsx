@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight, BadgeCheck, Briefcase, Eye, MapPin, Sparkles, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { MemberAvatar } from "@/components/shared/member-avatar";
+import { GoldSquareAvatar } from "@/components/public/gold-square-avatar";
 import { ProfileCoverBanner } from "@/components/public/profile-cover-banner";
 import { getCategoryVisualTheme } from "@/lib/data/category-themes";
 import type { PublicProfileSummary } from "@/types/database";
@@ -19,19 +19,22 @@ export function PublicProfileCard({ profile }: { profile: PublicProfileSummary }
   const hasViews = Number(profile.view_count ?? 0) > 0;
 
   return (
-    <Card className="group relative flex h-full flex-col overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-[0_2px_14px_rgba(11,31,58,0.05)] transition-all duration-300 hover:-translate-y-1 hover:border-royal-300/90 hover:shadow-[0_16px_36px_rgba(11,31,58,0.11)]">
-      {/* Subtle Category Top Accent Hairline */}
+    <Card className="group relative flex h-full flex-col overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-[0_2px_14px_rgba(11,31,58,0.05)] transition-all duration-300 hover:-translate-y-1 hover:border-[#D4AF37]/70 hover:shadow-[0_16px_36px_rgba(11,31,58,0.12)]">
+      {/* Subtle Metallic Gold Top Accent Hairline */}
       <div
         aria-hidden="true"
-        className={`h-1 w-full bg-gradient-to-r ${theme.accentBarClasses}`}
+        className="h-1 w-full"
+        style={{
+          backgroundImage:
+            "linear-gradient(90deg, #A67C22 0%, #D4AF37 50%, #F2D98B 100%)",
+        }}
       />
 
-      {/* Cover Banner */}
-      <div className="relative h-36 w-full overflow-hidden">
+      {/* Dark Navy Default / Custom Uploaded Cover Banner */}
+      <div className="relative z-0 h-36 w-full overflow-hidden">
         <ProfileCoverBanner
           coverUrl={profile.cover_url}
           displayName={profile.display_name}
-          categorySlug={categorySlug}
           imageClassName="transition-transform duration-500 group-hover:scale-[1.03]"
         />
 
@@ -39,8 +42,8 @@ export function PublicProfileCard({ profile }: { profile: PublicProfileSummary }
         <div className="absolute inset-x-3.5 top-3.5 z-10 flex items-start justify-between gap-2">
           <div>
             {profile.is_featured && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-gold-300/90 bg-gold-50/95 px-2.5 py-0.5 text-[11px] font-semibold text-gold-900 shadow-sm backdrop-blur-md">
-                <Sparkles className="h-3 w-3 text-gold-600" />
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#F2D98B]/90 bg-[#FFFDF5]/95 px-2.5 py-0.5 text-[11px] font-semibold text-[#6D4C1B] shadow-sm backdrop-blur-md">
+                <Sparkles className="h-3 w-3 text-[#A67C22]" />
                 Featured
               </span>
             )}
@@ -59,18 +62,15 @@ export function PublicProfileCard({ profile }: { profile: PublicProfileSummary }
       </div>
 
       {/* Card Body */}
-      <CardContent className="relative flex flex-1 flex-col px-5 pb-5 pt-0 sm:px-6 sm:pb-6">
-        {/* Prominent Circular Profile Avatar + Verification Badge */}
-        <div className="relative z-10 -mt-11 mb-4 flex items-end justify-between gap-3">
-          <div className="rounded-full bg-white p-1 shadow-[0_8px_22px_rgba(11,31,58,0.18)] ring-1 ring-slate-900/10">
-            <MemberAvatar
-              src={profile.logo_url}
-              name={profile.display_name}
-              accountType={isPerson ? "individual" : "business"}
-              size="card"
-              shape="circle"
-            />
-          </div>
+      <CardContent className="relative z-10 flex flex-1 flex-col px-5 pb-5 pt-0 sm:px-6 sm:pb-6">
+        {/* Square 104x104 Profile Image with Gold Frame + Verification Badge */}
+        <div className="-mt-[52px] mb-4 flex items-end justify-between gap-3">
+          <GoldSquareAvatar
+            src={profile.logo_url}
+            name={profile.display_name}
+            isPerson={isPerson}
+            variant="card"
+          />
 
           {profile.verification_status === "verified" && (
             <Badge
@@ -83,7 +83,7 @@ export function PublicProfileCard({ profile }: { profile: PublicProfileSummary }
           )}
         </div>
 
-        {/* Distinct Name, Professional Role, and Summary Hierarchy */}
+        {/* Separated Hierarchy: Profile Name -> Professional Role -> Summary */}
         <div className="flex-1">
           <h3 className="min-w-0">
             <Link
@@ -95,10 +95,8 @@ export function PublicProfileCard({ profile }: { profile: PublicProfileSummary }
           </h3>
 
           {roleLabel && (
-            <div
-              className={`mt-2 flex items-start gap-1.5 text-[13px] font-semibold leading-snug ${theme.roleTextClasses}`}
-            >
-              <Briefcase className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-80" />
+            <div className="mt-2 flex items-start gap-1.5 text-[13px] font-semibold leading-snug text-royal-700">
+              <Briefcase className="mt-0.5 h-3.5 w-3.5 shrink-0 text-royal-500" />
               <p className="min-w-0 line-clamp-2 break-words">{roleLabel}</p>
             </div>
           )}
@@ -132,7 +130,7 @@ export function PublicProfileCard({ profile }: { profile: PublicProfileSummary }
         <div className="mt-3.5 grid grid-cols-2 gap-2.5">
           <Link
             href={`/profiles/${profile.slug}`}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-navy-900 px-3 text-[13px] font-semibold text-white shadow-xs transition-all hover:bg-royal-700 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-600 focus-visible:ring-offset-1"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#102B59] px-3 text-[13px] font-semibold text-white shadow-xs transition-all hover:bg-royal-700 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-600 focus-visible:ring-offset-1"
           >
             View Profile
             <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -141,9 +139,9 @@ export function PublicProfileCard({ profile }: { profile: PublicProfileSummary }
           <Link
             href={`/profiles/${profile.slug}#reviews`}
             title="Read reviews or leave a verified review"
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3 text-[13px] font-semibold text-navy-800 transition-all hover:border-amber-300 hover:bg-amber-50 hover:text-amber-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-600 focus-visible:ring-offset-1"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3 text-[13px] font-semibold text-navy-800 transition-all hover:border-[#D4AF37] hover:bg-amber-50 hover:text-amber-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal-600 focus-visible:ring-offset-1"
           >
-            <Star className="h-3.5 w-3.5 text-gold-500" />
+            <Star className="h-3.5 w-3.5 text-[#D4AF37]" />
             Reviews
           </Link>
         </div>

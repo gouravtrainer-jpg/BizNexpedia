@@ -25,10 +25,10 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ContactTrackLink } from "@/components/public/contact-track-link";
+import { GoldSquareAvatar } from "@/components/public/gold-square-avatar";
 import { PublicProfileCard } from "@/components/public/profile-card";
 import { ProfileCoverBanner } from "@/components/public/profile-cover-banner";
 import { ProfileReviewsSection } from "@/components/public/profile-reviews-section";
-import { MemberAvatar } from "@/components/shared/member-avatar";
 import { getCategoryVisualTheme } from "@/lib/data/category-themes";
 import { extractDoctorViewData } from "@/lib/profiles/doctor";
 import { extractIndividualViewData } from "@/lib/profiles/individual";
@@ -77,7 +77,7 @@ export function PublicProfileView({
   media,
   isPreview = false,
   canDisplayPremiumContact = true,
-  accountType,
+  accountType: _accountType,
   isPremiumActive = false,
   lastVerifiedDate = null,
   relatedProfiles = [],
@@ -152,41 +152,35 @@ export function PublicProfileView({
       )}
 
       {/* Cover Banner */}
-      <div className="relative h-52 w-full overflow-hidden sm:h-72">
+      <div className="relative z-0 h-[200px] w-full overflow-hidden sm:h-[272px] lg:h-[288px]">
         <ProfileCoverBanner
           coverUrl={profile.cover_url}
           displayName={profile.display_name}
-          categorySlug={categorySlug}
-          imageClassName="opacity-95"
         />
       </div>
 
-      <div className="mx-auto -mt-16 max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div className="relative z-10 mx-auto -mt-14 max-w-6xl px-4 sm:-mt-16 sm:px-6 lg:px-8">
         {/* Identity Header Card */}
-        <Card className="relative overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-lg">
+        <Card className="relative overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-[0_12px_36px_rgba(11,31,58,0.10)]">
           <div
             aria-hidden="true"
-            className={`h-1.5 w-full bg-gradient-to-r ${theme.accentBarClasses}`}
+            className="h-1.5 w-full"
+            style={{
+              backgroundImage:
+                "linear-gradient(90deg, #A67C22 0%, #D4AF37 50%, #F2D98B 100%)",
+            }}
           />
-          <CardContent className="p-6 sm:p-8">
+          <CardContent className="p-5 sm:p-8">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-              <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                <div
-                  className={`w-fit bg-white p-1.5 shadow-md ring-1 ring-slate-200/80 ${
-                    isPersonProfile ? "rounded-full" : "rounded-[20px]"
-                  }`}
-                >
-                  <MemberAvatar
-                    src={profile.logo_url}
-                    name={profile.display_name}
-                    accountType={accountType ?? (isPersonProfile ? "individual" : "business")}
-                    isPremiumActive={isPremiumActive}
-                    size="xl"
-                    shape={isPersonProfile ? "circle" : "rounded"}
-                  />
-                </div>
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+                <GoldSquareAvatar
+                  src={profile.logo_url}
+                  name={profile.display_name}
+                  isPerson={isPersonProfile}
+                  variant="detail"
+                />
 
-                <div>
+                <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge
                       variant="outline"
@@ -209,20 +203,23 @@ export function PublicProfileView({
                     )}
                   </div>
 
-                  <h1 className="mt-2 font-serif text-3xl font-bold text-navy-900 sm:text-4xl">
+                  <h1 className="mt-2.5 font-serif text-2xl font-bold leading-tight text-navy-900 sm:text-4xl">
                     {profile.display_name}
                   </h1>
 
-                  {profile.tagline && (
-                    <p className="mt-1 text-base text-slate-600">{profile.tagline}</p>
+                  {profile.primary_industry_or_role && (
+                    <p className="mt-1.5 text-sm font-semibold text-royal-700 sm:text-base">
+                      {profile.primary_industry_or_role}
+                    </p>
                   )}
 
-                  <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-500">
-                    {profile.primary_industry_or_role && (
-                      <span className="font-semibold text-navy-800">
-                        {profile.primary_industry_or_role}
-                      </span>
-                    )}
+                  {profile.tagline && (
+                    <p className="mt-1.5 text-sm leading-relaxed text-slate-600 sm:text-base">
+                      {profile.tagline}
+                    </p>
+                  )}
+
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
                     {(profile.city || profile.state) && (
                       <span className="inline-flex items-center gap-1">
                         <MapPin className="h-3.5 w-3.5 text-royal-600" />

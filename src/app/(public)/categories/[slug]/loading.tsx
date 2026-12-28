@@ -9,9 +9,9 @@ export default function CategoryLoading() {
               key={idx}
               className="flex h-[360px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
             >
-              <div className="h-36 w-full bg-slate-200/80 motion-safe:animate-pulse" />
+              <div className="h-36 w-full bg-[#102B59]/90 motion-safe:animate-pulse" />
               <div className="px-5 pb-5 sm:px-6 sm:pb-6">
-                <div className="-mt-11 mb-4 h-[88px] w-[88px] rounded-full border-4 border-white bg-slate-200 motion-safe:animate-pulse" />
+                <div className="-mt-[52px] mb-4 h-[104px] w-[104px] rounded-[14px] border-[3px] border-[#D4AF37]/70 bg-slate-200 motion-safe:animate-pulse" />
                 <div className="h-5 w-3/4 rounded bg-slate-200 motion-safe:animate-pulse" />
                 <div className="mt-2 h-3.5 w-1/2 rounded bg-slate-100 motion-safe:animate-pulse" />
                 <div className="mt-4 space-y-2">
