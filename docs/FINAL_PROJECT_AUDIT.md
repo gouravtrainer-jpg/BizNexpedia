@@ -1,10 +1,10 @@
 # BizNexpedia — Final Project Audit
 
 - **Project:** BizNexpedia (`https://biznexpedia.com`)
-- **Repository:** `https://github.com/gouravtrainer-jpg/BizNexpedia.git` (`main`, live deployed commit `8ebff262e6c46506244758a41730ce5be0cc9a20`)
+- **Repository:** `https://github.com/gouravtrainer-jpg/BizNexpedia.git` (`main`, latest code commit `03c0c15` pushed; live Hostinger still serving pre-`03c0c15` build pending Hostinger rebuild)
 - **Supabase Project:** `Nexpediawebsite` (`kgqkvetdhtvlkvktdind`, `ap-south-1`, PostgreSQL `17.12.0.002`)
 - **Hosting Target:** Hostinger Managed Node.js (`engines.node >= 22.0.0`, Next.js `15.5.31`, React `19`, TypeScript)
-- **Audit Date:** 2026-12-27
+- **Audit Date:** 2026-12-28
 
 ---
 
@@ -12,9 +12,9 @@
 
 - **Frontend / App Router:** Next.js 15 App Router split into `(public)`, `(contributor)` (`/dashboard/*`), `(admin)` (`/admin/*`), `/auth/*`, and `/api/*` route handlers.
 - **Auth & RBAC:** Supabase Auth SSR cookie sessions (`@supabase/ssr`) + `middleware.ts` route gating + server-side `getCurrentUserContext()` / `requireAdminApi()` / `requireStaffApi()` checks querying `public.user_profiles` and `public.user_roles` (`contributor`, `editor`, `admin`, `super_admin`).
-- **Database & RLS:** 43 `public` tables in Supabase PostgreSQL 17 with RLS enabled on all 43 tables (**16/16** applied migrations through `202612250001`, `202612250002`, `202612270001_individual_profile_enhancement`, and `202612280001_brand_profile_enhancement` at version `20261227111131`, with `91` active `category_fields` across all 6 categories). Public discovery uses `SECURITY DEFINER` RPCs (`get_public_profiles`, `get_public_profile_by_slug`, `get_public_reviews`, `get_public_articles`, `get_public_article_by_slug`, `get_public_article_reviews`, `get_public_article_comments`, `get_public_author_profile`, `get_popular_article_authors`).
-- **Storage:** 3 buckets verified live: `profile-media` (`public: true`, 5 MB), `article-media` (`public: true`, 5 MB), `verification-documents` (`public: false`, 10 MB, signed URLs only).
-- **Payments & Subscriptions:** Dual-mode (`PAYMENT_MODE=manual` active on production, or `razorpay`) supporting directory profile plans, `individual_premium_annual` (₹299/yr) / `business_premium_annual` (₹499/yr) account plans, Razorpay HMAC checkout & idempotent webhook RPCs, manual UTR/proof requests, and `/api/cron/subscriptions` expiry/scheduled-publish processing.
+- **Database & RLS:** 43 `public` tables in Supabase PostgreSQL 17 with RLS enabled on all 43 tables (**17/17** applied migrations through `202612280001_brand_profile_enhancement` and `202612280002_dual_payment_gateway` at version `20261228060045`, with `91` active `category_fields` across all 6 categories). Public discovery uses `SECURITY DEFINER` RPCs (`get_public_profiles`, `get_public_profile_by_slug`, `get_public_reviews`, `get_public_articles`, `get_public_article_by_slug`, `get_public_article_reviews`, `get_public_article_comments`, `get_public_author_profile`, `get_popular_article_authors`).
+- **Storage:** 3 buckets verified live: `profile-media` (`public: true`, 5 MB), `article-media` (`public: true`, 5 MB), `verification-documents` (`public: false`, 10 MB, signed URLs only), with 10 storage RLS policies.
+- **Payments & Subscriptions:** Dual-mode (`manual`, `razorpay`, `both`) supporting directory profile plans, `individual_premium_annual` (₹299/yr) / `business_premium_annual` (₹499/yr) account plans, Key ID match checks (`doRazorpayKeyIdsMatch`), server tax/order creation, live `payments.fetch` & `authorized` (`202`) checks, 6 webhook events, manual UTR/proof requests (`more_info_required`), Admin Refunds/Reconciliation/Search/Filters/CSV Export/6 KPIs, printable customer receipts, and `/api/cron/subscriptions`. Note: live production currently remains on `PAYMENT_MODE=manual` pending Hostinger deploy and Razorpay keys.
 - **Email & Rate Limiting:** Resend HTTP API (`emailConfigured: true` verified via `/api/health`) with graceful in-app notification fallback; distributed rate limiting via Upstash Redis (optional) → Supabase `consume_rate_limit` RPC (`supabase_postgres` active live) → bounded memory fallback.
 
 ---

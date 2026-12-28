@@ -1,12 +1,12 @@
 # BizNexpedia — Database Migration & Integrity Report
 
-- **Timestamp:** 2026-12-27 16:43 IST
+- **Timestamp:** 2026-12-28 12:55 IST
 - **Supabase Project:** `Nexpediawebsite` (`kgqkvetdhtvlkvktdind`, `ap-south-1`, PostgreSQL `17.12.0.002`)
 - **Database Status:** `ACTIVE_HEALTHY`
 
 ---
 
-## 1. Live vs. Local Migration Parity (`16/16` Applied Live)
+## 1. Live vs. Local Migration Parity (`17/17` Applied Live)
 
 | # | Local Migration File | Live Version (`schema_migrations`) | Status |
 |---|---|---|---|
@@ -26,6 +26,7 @@
 | 14 | `202612250002_security_remediation.sql` | `20261225192059` (`202612250002_security_remediation`) | **APPLIED** |
 | 15 | [202612270001_individual_profile_enhancement.sql](file:///c:/Users/vaibh/Downloads/BizNexPedia/supabase/migrations/202612270001_individual_profile_enhancement.sql) | `20261226203207` (`202612270001_individual_profile_enhancement`) | **APPLIED & VERIFIED** |
 | 16 | [202612280001_brand_profile_enhancement.sql](file:///c:/Users/vaibh/Downloads/BizNexPedia/supabase/migrations/202612280001_brand_profile_enhancement.sql) | `20261227111131` (`202612280001_brand_profile_enhancement`) | **APPLIED & VERIFIED** |
+| 17 | [202612280002_dual_payment_gateway.sql](file:///c:/Users/vaibh/Downloads/BizNexPedia/supabase/migrations/202612280002_dual_payment_gateway.sql) | `20261228060045` (`202612280002_dual_payment_gateway`) | **APPLIED & VERIFIED** |
 
 ---
 
@@ -46,7 +47,7 @@
   - `profile-media` (`public: true`, 5 MB, JPEG/PNG/WebP)
   - `verification-documents` (`public: false`, 10 MB, PDF/JPEG/PNG/WebP)
   - All `10` hardened `storage.objects` policies remain intact.
-- **Advisors (`get_advisors`):** Zero new security or performance warnings introduced. Pre-existing notices remain: `auth_leaked_password_protection` (`WARN`), intentional `SECURITY DEFINER` RPC lints (`0028` x13, `0029` x22), `rate_limit_buckets` (`0008` x1 `INFO`), `user_profiles` (`auth_rls_initplan` `WARN`), and `48` low-traffic `unused_index` `INFO` notes.
+- **Advisors (`get_advisors`):** Zero new security or performance warnings introduced by `202612280002`. Pre-existing notices remain: `auth_leaked_password_protection` (`WARN`), intentional `SECURITY DEFINER` RPC lints (`0028` x13, `0029` x22), `rate_limit_buckets` (`0008` x1 `INFO`), `user_profiles` (`auth_rls_initplan` `WARN`), and `50` low-traffic `unused_index` `INFO` notes (including newly added covering FK indexes `idx_payments_refunded_by` and `idx_article_payments_refunded_by`).
 
 ---
 
