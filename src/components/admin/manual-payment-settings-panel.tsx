@@ -12,9 +12,11 @@ import type { ManualPaymentInstructions } from "@/types/database";
 export function ManualPaymentSettingsPanel({
   initialInstructions,
   paymentMode,
+  manualEnabled = true,
 }: {
   initialInstructions: ManualPaymentInstructions;
-  paymentMode: "manual" | "razorpay";
+  paymentMode: "manual" | "razorpay" | "both";
+  manualEnabled?: boolean;
 }) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(initialInstructions.enabled);
@@ -69,10 +71,13 @@ export function ManualPaymentSettingsPanel({
     <form onSubmit={handleSave} className="space-y-4">
       <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
         Current server <code className="font-mono font-semibold">PAYMENT_MODE</code>:{" "}
-        <strong className="uppercase text-navy-900">{paymentMode}</strong>.{" "}
+        <strong className="uppercase text-navy-900">{paymentMode}</strong> · Manual payment toggle:{" "}
+        <strong className="text-navy-900">{manualEnabled ? "Enabled" : "Disabled"}</strong>.{" "}
         {paymentMode === "manual"
-          ? "Razorpay checkout is hidden across the site; users submit manual payment requests for administrator verification."
-          : "Razorpay checkout is active; manual payment instructions remain available as an offline fallback."}
+          ? "Razorpay online checkout is hidden across the site; users submit manual payment requests for administrator verification."
+          : paymentMode === "both"
+          ? "Dual payment mode is active; manual instructions appear when Manual Payment is enabled."
+          : "Razorpay checkout is active; manual payment instructions are shown only when Manual Payment is enabled."}
       </div>
 
       {error && (

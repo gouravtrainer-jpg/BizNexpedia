@@ -11,8 +11,19 @@ export interface RazorpayWebhookPayload {
         amount?: number;
         currency?: string;
         method?: string;
+        status?: string;
         error_description?: string;
         notes?: Record<string, string>;
+      };
+    };
+    order?: {
+      entity?: {
+        id?: string;
+        amount?: number;
+        amount_paid?: number;
+        currency?: string;
+        status?: string;
+        receipt?: string;
       };
     };
     refund?: {
@@ -20,6 +31,7 @@ export interface RazorpayWebhookPayload {
         id?: string;
         payment_id?: string;
         amount?: number;
+        notes?: Record<string, string>;
       };
     };
   };
@@ -30,6 +42,20 @@ export type WebhookClaimOutcome =
   | "reclaimed"
   | "already_processed"
   | "in_progress";
+
+async function safeUpdateOptionalColumns(
+  admin: SupabaseClient,
+  table: "payments" | "article_payments",
+  matchCol: "razorpay_order_id" | "razorpay_payment_id" | "id",
+  matchVal: string,
+  payload: Record<string, unknown>
+) {
+  try {
+    await admin.from(table).update(payload).eq(matchCol, matchVal);
+  } catch {
+    // Optional tracking columns (e.g. gateway_status) may not exist prior to migration or in minimal mocks
+  }
+}
 
 export async function claimWebhookEvent(
   admin: SupabaseClient,
@@ -73,19 +99,75 @@ export async function processClaimedWebhookEvent(
 ): Promise<void> {
   const { eventId, eventType, payload } = params;
   const paymentEntity = payload.payload?.payment?.entity;
+  const orderEntity = payload.payload?.order?.entity;
   const refundEntity = payload.payload?.refund?.entity;
 
   try {
-    if (eventType === "payment.captured" && paymentEntity?.order_id) {
-      const { error } = await admin.rpc("process_razorpay_payment_captured", {
-        p_order_id: paymentEntity.order_id,
-        p_payment_id: paymentEntity.id ?? null,
-        p_method: paymentEntity.method ?? null,
-        p_amount_paise: typeof paymentEntity.amount === "number" ? paymentEntity.amount : null,
-        p_currency: paymentEntity.currency ?? null,
+    if (eventType === "payment.authorized" && paymentEntity?.order_id) {
+      // Record authorization strictly as processing — NEVER grant subscription before capture!
+      const nowIso = new Date().toISOString();
+      const patch = {
+        razorpay_payment_id: paymentEntity.id ?? null,
+        payment_method: paymentEntity.method ?? null,
+        gateway_status: "authorized",
+        updated_at: nowIso,
+      };
+      await safeUpdateOptionalColumns(
+        admin,
+        "payments",
+        "razorpay_order_id",
+        paymentEntity.order_id,
+        patch
+      );
+      await safeUpdateOptionalColumns(
+        admin,
+        "article_payments",
+        "razorpay_order_id",
+        paymentEntity.order_id,
+        patch
+      );
+    } else if (
+      (eventType === "payment.captured" || eventType === "order.paid") &&
+      (paymentEntity?.order_id || orderEntity?.id)
+    ) {
+      const orderId = paymentEntity?.order_id ?? orderEntity?.id ?? "";
+      const amountPaise =
+        typeof paymentEntity?.amount === "number"
+          ? paymentEntity.amount
+          : typeof orderEntity?.amount_paid === "number"
+          ? orderEntity.amount_paid
+          : typeof orderEntity?.amount === "number"
+          ? orderEntity.amount
+          : null;
+      const currency = paymentEntity?.currency ?? orderEntity?.currency ?? null;
+
+      const { data: capRes, error } = await admin.rpc("process_razorpay_payment_captured", {
+        p_order_id: orderId,
+        p_payment_id: paymentEntity?.id ?? null,
+        p_method: paymentEntity?.method ?? null,
+        p_amount_paise: amountPaise,
+        p_currency: currency,
       });
       if (error) {
         throw new Error(`Payment capture settlement failed: ${error.message}`);
+      }
+
+      const capRecord = capRes as
+        | { status?: string; scope?: string; userId?: string; profileId?: string }
+        | null;
+      if (capRecord?.status === "captured" && capRecord.userId) {
+        try {
+          await dispatchNotification({
+            userId: capRecord.userId,
+            profileId: capRecord.profileId ?? null,
+            type: "payment_succeeded",
+            title: "Payment Confirmed",
+            message: `Your Razorpay payment (${paymentEntity?.id || orderId}) has been captured and your subscription is now active.`,
+            actionUrl: "/dashboard/billing",
+          });
+        } catch (notifErr) {
+          console.error("[Razorpay Webhook] Non-fatal capture notification error:", notifErr);
+        }
       }
     } else if (eventType === "payment.failed" && paymentEntity?.order_id) {
       const { data: failRes, error } = await admin.rpc("process_razorpay_payment_failed", {
@@ -150,6 +232,27 @@ export async function processClaimedWebhookEvent(
           }
         }
       }
+    } else if (eventType === "refund.created" && refundEntity?.payment_id) {
+      const nowIso = new Date().toISOString();
+      const patch = {
+        refund_id: refundEntity.id ?? null,
+        gateway_status: "refund_initiated",
+        updated_at: nowIso,
+      };
+      await safeUpdateOptionalColumns(
+        admin,
+        "payments",
+        "razorpay_payment_id",
+        refundEntity.payment_id,
+        patch
+      );
+      await safeUpdateOptionalColumns(
+        admin,
+        "article_payments",
+        "razorpay_payment_id",
+        refundEntity.payment_id,
+        patch
+      );
     } else if (eventType === "refund.processed" && refundEntity?.payment_id) {
       const { data: refundRes, error } = await admin.rpc("process_razorpay_payment_refunded", {
         p_payment_id: refundEntity.payment_id,
@@ -161,7 +264,9 @@ export async function processClaimedWebhookEvent(
         throw new Error(`Payment refund settlement failed: ${error.message}`);
       }
 
-      const refundRecord = refundRes as { status?: string } | null;
+      const refundRecord = refundRes as
+        | { status?: string; userId?: string; profileId?: string; isFullRefund?: boolean }
+        | null;
       if (refundRecord?.status === "ignored_unknown_payment") {
         // Fallback for account/article subscription refunds stored in article_payments
         const { data: artPay } = await admin
@@ -206,6 +311,31 @@ export async function processClaimedWebhookEvent(
               .eq("payment_id", typedArtPay.id)
               .in("status", ["active", "expiring"]);
           }
+
+          try {
+            await dispatchNotification({
+              userId: typedArtPay.user_id,
+              type: "payment_refunded",
+              title: "Refund Processed",
+              message: `Your Razorpay refund (${refundEntity.id || refundEntity.payment_id}) has been processed cleanly.`,
+              actionUrl: "/dashboard/billing",
+            });
+          } catch {
+            // non-fatal
+          }
+        }
+      } else if (refundRecord?.status === "refunded" && refundRecord.userId) {
+        try {
+          await dispatchNotification({
+            userId: refundRecord.userId,
+            profileId: refundRecord.profileId ?? null,
+            type: "payment_refunded",
+            title: "Refund Processed",
+            message: `Your Razorpay refund (${refundEntity.id || refundEntity.payment_id}) has been processed cleanly.`,
+            actionUrl: "/dashboard/billing",
+          });
+        } catch {
+          // non-fatal
         }
       }
     }

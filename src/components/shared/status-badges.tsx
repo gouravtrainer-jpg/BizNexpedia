@@ -32,7 +32,19 @@ export function PublicationStatusBadge({ status }: { status: PublicationStatus }
   return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
 }
 
-export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
+export function PaymentStatusBadge({
+  status,
+  gatewayStatus,
+}: {
+  status: PaymentStatus;
+  gatewayStatus?: string | null;
+}) {
+  if (status === "pending" && gatewayStatus === "authorized") {
+    return <Badge variant="royal">Processing (Authorized)</Badge>;
+  }
+  if (status === "paid" && gatewayStatus === "refund_initiated") {
+    return <Badge variant="warning">Refund Initiated</Badge>;
+  }
   const map: Record<PaymentStatus, { label: string; variant: "neutral" | "warning" | "success" | "danger" }> = {
     not_required: { label: "Free / Exempt", variant: "neutral" },
     pending: { label: "Payment Pending", variant: "warning" },

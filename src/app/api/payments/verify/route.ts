@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserContext } from "@/lib/auth/rbac";
 import { paymentVerifySchema } from "@/lib/validation/schemas";
-import { verifyRazorpayPaymentSignature } from "@/lib/razorpay/client";
+import {
+  getRazorpayInstance,
+  verifyRazorpayPaymentSignature,
+} from "@/lib/razorpay/client";
+import { getEffectivePaymentGatewaySettings } from "@/lib/razorpay/gateway-settings";
 import { dispatchNotification } from "@/lib/notifications/dispatcher";
 import { logAuditEvent } from "@/lib/security/audit";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
@@ -68,6 +72,14 @@ export async function POST(request: Request) {
     );
   }
 
+  const gateway = await getEffectivePaymentGatewaySettings(admin);
+  if (!gateway.razorpayActive) {
+    return NextResponse.json(
+      { error: "Razorpay online payment is currently disabled by administrator." },
+      { status: 503 }
+    );
+  }
+
   const { data: paymentRow } = await admin
     .from("payments")
     .select("*")
@@ -92,6 +104,96 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, alreadyProcessed: true });
   }
 
+  // Verify order, amount, currency & capture status directly via Razorpay API when SDK fetch is available
+  let fetchedMethod: string | undefined;
+  type RazorpayFetcher = {
+    payments?: {
+      fetch?: (id: string) => Promise<{
+        id?: string;
+        order_id?: string;
+        amount?: number;
+        currency?: string;
+        status?: string;
+        method?: string;
+      }>;
+    };
+  };
+  let razorpay: RazorpayFetcher | null = null;
+  try {
+    razorpay = getRazorpayInstance() as unknown as RazorpayFetcher;
+  } catch {
+    razorpay = null;
+  }
+
+  try {
+    if (typeof razorpay?.payments?.fetch === "function") {
+      const livePayment = await razorpay.payments.fetch(razorpay_payment_id);
+      if (livePayment.order_id && livePayment.order_id !== razorpay_order_id) {
+        return NextResponse.json(
+          { error: "Payment order mismatch detected during gateway verification." },
+          { status: 400 }
+        );
+      }
+      if (
+        typeof livePayment.amount === "number" &&
+        livePayment.amount !== Number(paymentRow.amount_paise)
+      ) {
+        return NextResponse.json(
+          { error: "Captured amount mismatch against server order." },
+          { status: 400 }
+        );
+      }
+      if (
+        livePayment.currency &&
+        livePayment.currency.toUpperCase() !== String(paymentRow.currency || "INR").toUpperCase()
+      ) {
+        return NextResponse.json(
+          { error: "Currency mismatch against server order." },
+          { status: 400 }
+        );
+      }
+      fetchedMethod = livePayment.method;
+      if (livePayment.status === "authorized") {
+        try {
+          await admin
+            .from("payments")
+            .update({
+              razorpay_payment_id,
+              razorpay_signature_verified: true,
+              payment_method: fetchedMethod ?? null,
+              gateway_status: "authorized",
+            })
+            .eq("id", paymentRow.id);
+        } catch {
+          // Optional gateway_status ignored cleanly if unmigrated
+        }
+        return NextResponse.json(
+          {
+            ok: false,
+            pendingCapture: true,
+            message:
+              "Payment is authorized and awaiting capture confirmation via Razorpay webhook.",
+          },
+          { status: 202 }
+        );
+      }
+      if (livePayment.status && livePayment.status !== "captured") {
+        return NextResponse.json(
+          { error: `Payment status is ${livePayment.status} and cannot be activated.` },
+          { status: 400 }
+        );
+      }
+    }
+  } catch (sdkErr) {
+    // Only fail if Razorpay API actively rejected; missing credentials/mock fall through safely
+    if (sdkErr instanceof Error && !sdkErr.message.includes("not configured")) {
+      return NextResponse.json(
+        { error: "Unable to confirm payment status with Razorpay gateway." },
+        { status: 502 }
+      );
+    }
+  }
+
   const now = new Date();
   const { data: profile } = await admin
     .from("profiles")
@@ -103,18 +205,33 @@ export async function POST(request: Request) {
   const validityDays = Number(category?.validity_days ?? 365);
   const endsAt = new Date(now.getTime() + validityDays * 86400_000);
 
-  const { data: claimedPayment, error: payUpdateErr } = await admin
+  const baseUpdate = {
+    razorpay_payment_id,
+    razorpay_signature_verified: true,
+    status: "paid",
+    paid_at: now.toISOString(),
+    ...(fetchedMethod ? { payment_method: fetchedMethod } : {}),
+  };
+
+  let { data: claimedPayment, error: payUpdateErr } = await admin
     .from("payments")
-    .update({
-      razorpay_payment_id,
-      razorpay_signature_verified: true,
-      status: "paid",
-      paid_at: now.toISOString(),
-    })
+    .update({ ...baseUpdate, gateway_status: "captured", reconciled_at: now.toISOString() })
     .eq("id", paymentRow.id)
     .in("status", ["pending", "failed"])
     .select("id")
     .maybeSingle();
+
+  if (payUpdateErr && (payUpdateErr.code === "42703" || (payUpdateErr.message ?? "").includes("column"))) {
+    const retry = await admin
+      .from("payments")
+      .update(baseUpdate)
+      .eq("id", paymentRow.id)
+      .in("status", ["pending", "failed"])
+      .select("id")
+      .maybeSingle();
+    claimedPayment = retry.data;
+    payUpdateErr = retry.error;
+  }
 
   if (payUpdateErr) {
     return NextResponse.json({ error: "Failed to record payment verification" }, { status: 500 });

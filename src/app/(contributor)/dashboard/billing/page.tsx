@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, Crown, Lock } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Crown, Lock } from "lucide-react";
 import { requireAuthenticatedUser } from "@/lib/auth/rbac";
 import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitlements";
 import {
@@ -7,7 +7,10 @@ import {
   getManualPaymentInstructions,
   listUserSubscriptionRequests,
 } from "@/lib/subscriptions/manual-requests";
-import { getConfiguredPaymentMode, isRazorpayConfigured } from "@/lib/razorpay/client";
+import {
+  calculateTaxBreakdown,
+  getEffectivePaymentGatewaySettings,
+} from "@/lib/razorpay/gateway-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +22,7 @@ import {
 } from "@/components/shared/status-badges";
 import { RazorpayCheckoutButton } from "@/components/payments/razorpay-checkout-button";
 import { ManualSubscriptionRequestCard } from "@/components/payments/manual-subscription-request-card";
+import { PaymentReceiptButton } from "@/components/payments/payment-receipt-button";
 import { formatInrFromPaise, formatIstDateTime } from "@/lib/india/constants";
 import type {
   ArticlePaymentRecord,
@@ -48,6 +52,7 @@ export default async function ContributorBillingPage({
     entitlement,
     manualRequests,
     paymentInstructions,
+    gateway,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -94,6 +99,13 @@ export default async function ContributorBillingPage({
         return DEFAULT_MANUAL_PAYMENT_INSTRUCTIONS;
       }
     })(),
+    (async () => {
+      try {
+        return await getEffectivePaymentGatewaySettings(createAdminClient());
+      } catch {
+        return await getEffectivePaymentGatewaySettings(supabase);
+      }
+    })(),
   ]);
 
   const profiles = ((profilesData ?? []) as unknown as ProfileWithCategory[]).map((p) => ({
@@ -104,8 +116,15 @@ export default async function ContributorBillingPage({
   const subscriptions = (subsData as SubscriptionRecord[]) ?? [];
   const articlePayments = (articlePaymentsData as ArticlePaymentRecord[]) ?? [];
   const articleSubscriptions = (articleSubsData as ArticleSubscriptionRecord[]) ?? [];
-  const razorpayReady = isRazorpayConfigured();
-  const paymentMode = getConfiguredPaymentMode();
+  const razorpayReady = gateway.razorpayActive;
+  const paymentMode = gateway.envMode;
+  const upgradeTax = calculateTaxBreakdown(
+    entitlement.upgradePricePaise,
+    gateway.taxPercent
+  );
+  const activeAccountSub = articleSubscriptions.find(
+    (s) => s.status === "active" || s.status === "expiring"
+  );
   const supportEmail = process.env.SUPPORT_EMAIL || process.env.EMAIL_FROM || "hello@biznexpedia.com";
 
   return (
@@ -126,6 +145,18 @@ export default async function ContributorBillingPage({
             <p className="font-semibold">Payment Verified &amp; Premium Subscription Active</p>
             <p className="mt-0.5 text-xs text-emerald-800">
               Your Razorpay transaction{sp.order_id ? ` (${sp.order_id})` : ""} has been verified server-side and recorded in your history below.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {sp.payment === "processing" && (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+          <div>
+            <p className="font-semibold">Payment Authorized &amp; Awaiting Bank Capture</p>
+            <p className="mt-0.5 text-xs text-amber-800">
+              Your Razorpay transaction{sp.order_id ? ` (${sp.order_id})` : ""} has been authorized and is awaiting final capture confirmation. Your Premium plan activates automatically once capture completes.
             </p>
           </div>
         </div>
@@ -182,8 +213,11 @@ export default async function ContributorBillingPage({
               </p>
               {entitlement.isPremiumActive && entitlement.expiresAt ? (
                 <p className="text-xs text-emerald-700">
-                  Active ({entitlement.grantSource === "manual_admin" ? "Manual Admin Grant" : "Razorpay Paid"}) · Expires{" "}
-                  {formatIstDateTime(entitlement.expiresAt)}
+                  Active ({entitlement.grantSource === "manual_admin" ? "Manual Admin Grant" : "Razorpay Paid"})
+                  {activeAccountSub?.starts_at
+                    ? ` · Activated ${formatIstDateTime(activeAccountSub.starts_at)}`
+                    : ""}
+                  {" · "}Expires {formatIstDateTime(entitlement.expiresAt)}
                 </p>
               ) : (
                 <p className="text-xs text-slate-600">
@@ -193,18 +227,52 @@ export default async function ContributorBillingPage({
             </div>
 
             {!entitlement.isPremiumActive && razorpayReady ? (
-              <RazorpayCheckoutButton
-                mode="article_subscription"
-                accountType={entitlement.accountType}
-                amountPaise={entitlement.upgradePricePaise}
-                userEmail={ctx.email}
-                userName={ctx.profile?.full_name ?? ""}
-                buttonLabel={`Upgrade to ${
-                  entitlement.accountType === "business" ? "Business" : "Individual"
-                } Premium (${formatInrFromPaise(entitlement.upgradePricePaise)}/yr)`}
-              />
-            ) : !entitlement.isPremiumActive ? (
+              <div className="w-full space-y-3 rounded-lg border border-royal-200 bg-royal-50/40 p-3.5 sm:max-w-sm">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-navy-900">
+                    Option A: Pay Online — Razorpay
+                  </span>
+                  <Badge variant="royal">Razorpay</Badge>
+                </div>
+                <div className="space-y-1 text-xs text-slate-700">
+                  <div className="flex justify-between">
+                    <span>Selected Plan</span>
+                    <span className="font-medium capitalize text-navy-900">
+                      {entitlement.accountType} Premium
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Base Price</span>
+                    <span>{formatInrFromPaise(upgradeTax.baseAmountPaise, true)}</span>
+                  </div>
+                  {upgradeTax.taxAmountPaise > 0 && (
+                    <div className="flex justify-between">
+                      <span>Taxes ({upgradeTax.taxPercent}%)</span>
+                      <span>{formatInrFromPaise(upgradeTax.taxAmountPaise, true)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between border-t border-royal-200/70 pt-1 font-semibold text-navy-900">
+                    <span>Total Payable</span>
+                    <span>{formatInrFromPaise(upgradeTax.totalAmountPaise, true)}</span>
+                  </div>
+                  <p className="pt-1 text-[11px] text-slate-500">
+                    Customer: {ctx.profile?.full_name || "Member"} ({ctx.email}) · UPI, Cards,
+                    NetBanking &amp; Wallets supported.
+                  </p>
+                </div>
+                <RazorpayCheckoutButton
+                  mode="article_subscription"
+                  accountType={entitlement.accountType}
+                  amountPaise={upgradeTax.totalAmountPaise}
+                  userEmail={ctx.email}
+                  userName={ctx.profile?.full_name ?? ""}
+                  buttonLabel={`Pay Online with Razorpay (${formatInrFromPaise(upgradeTax.totalAmountPaise, true)})`}
+                />
+              </div>
+            ) : !entitlement.isPremiumActive && gateway.manualEnabled ? (
               <Badge variant="royal">Manual Payment Mode — Submit Offline Transfer Below</Badge>
+            ) : !entitlement.isPremiumActive ? (
+              <Badge variant="neutral">Online Checkout Temporarily Unavailable</Badge>
             ) : null}
           </div>
 
@@ -229,16 +297,19 @@ export default async function ContributorBillingPage({
       </Card>
 
       {/* Manual Subscription Request Card */}
-      <ManualSubscriptionRequestCard
-        defaultAccountType={entitlement.accountType}
-        individualPricePaise={entitlement.config.individual_premium_amount_paise}
-        businessPricePaise={entitlement.config.business_premium_amount_paise}
-        isPremiumActive={entitlement.isPremiumActive}
-        existingRequests={manualRequests}
-        paymentInstructions={paymentInstructions}
-        supportEmail={supportEmail}
-        paymentMode={paymentMode}
-      />
+      {(gateway.manualEnabled || manualRequests.length > 0) && (
+        <ManualSubscriptionRequestCard
+          defaultAccountType={entitlement.accountType}
+          individualPricePaise={entitlement.config.individual_premium_amount_paise}
+          businessPricePaise={entitlement.config.business_premium_amount_paise}
+          isPremiumActive={entitlement.isPremiumActive}
+          existingRequests={manualRequests}
+          paymentInstructions={paymentInstructions}
+          supportEmail={supportEmail}
+          paymentMode={paymentMode}
+          manualEnabled={gateway.manualEnabled}
+        />
+      )}
 
       {/* Profile Status Rows (for any legacy paid categories if enabled in Admin) */}
       {profiles.length > 0 && (
@@ -368,45 +439,140 @@ export default async function ContributorBillingPage({
                   <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
                     <th className="pb-3 pr-4">Plan</th>
                     <th className="pb-3 pr-4">Order ID</th>
-                    <th className="pb-3 pr-4">Payment ID</th>
+                    <th className="pb-3 pr-4">Payment / Method</th>
                     <th className="pb-3 pr-4">Amount</th>
                     <th className="pb-3 pr-4">Status</th>
-                    <th className="pb-3">Date (IST)</th>
+                    <th className="pb-3 pr-4">Date (IST)</th>
+                    <th className="pb-3 text-right">Receipt</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {articlePayments.map((pay) => (
-                    <tr key={pay.id}>
-                      <td className="py-3 pr-4 font-mono text-xs">{pay.plan_code}</td>
-                      <td className="py-3 pr-4 font-mono text-xs">{pay.razorpay_order_id || "—"}</td>
-                      <td className="py-3 pr-4 font-mono text-xs">{pay.razorpay_payment_id || "—"}</td>
-                      <td className="py-3 pr-4 font-semibold">
-                        {formatInrFromPaise(pay.amount_paise, true)}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <PaymentStatusBadge status={pay.status} />
-                      </td>
-                      <td className="py-3 text-xs text-slate-500">
-                        {formatIstDateTime(pay.paid_at || pay.created_at, true)}
-                      </td>
-                    </tr>
-                  ))}
-                  {payments.map((pay) => (
-                    <tr key={pay.id}>
-                      <td className="py-3 pr-4 font-mono text-xs">{pay.plan_code}</td>
-                      <td className="py-3 pr-4 font-mono text-xs">{pay.razorpay_order_id || "—"}</td>
-                      <td className="py-3 pr-4 font-mono text-xs">{pay.razorpay_payment_id || "—"}</td>
-                      <td className="py-3 pr-4 font-semibold">
-                        {formatInrFromPaise(pay.amount_paise, true)}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <PaymentStatusBadge status={pay.status} />
-                      </td>
-                      <td className="py-3 text-xs text-slate-500">
-                        {formatIstDateTime(pay.paid_at || pay.created_at, true)}
-                      </td>
-                    </tr>
-                  ))}
+                  {articlePayments.map((pay) => {
+                    const row = pay as ArticlePaymentRecord & {
+                      gateway_status?: string | null;
+                      refund_id?: string | null;
+                      refund_amount_paise?: number | null;
+                      refund_reason?: string | null;
+                    };
+                    return (
+                      <tr key={pay.id}>
+                        <td className="py-3 pr-4 font-mono text-xs">{pay.plan_code}</td>
+                        <td className="py-3 pr-4 font-mono text-xs">
+                          {pay.razorpay_order_id || "—"}
+                        </td>
+                        <td className="py-3 pr-4 font-mono text-xs">
+                          <div>{pay.razorpay_payment_id || "—"}</div>
+                          {pay.payment_method && (
+                            <div className="font-sans text-[11px] uppercase text-slate-500">
+                              {pay.payment_method}
+                            </div>
+                          )}
+                          {row.refund_id && (
+                            <div className="text-[11px] text-red-700">Refund: {row.refund_id}</div>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4 font-semibold">
+                          <div>{formatInrFromPaise(pay.amount_paise, true)}</div>
+                          {Number(row.refund_amount_paise || 0) > 0 && (
+                            <div className="text-[11px] font-normal text-red-700">
+                              Refunded {formatInrFromPaise(Number(row.refund_amount_paise), true)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4">
+                          <PaymentStatusBadge status={pay.status} gatewayStatus={row.gateway_status} />
+                          {row.refund_reason && (
+                            <p className="mt-0.5 text-[11px] text-slate-500">{row.refund_reason}</p>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4 text-xs text-slate-500">
+                          {formatIstDateTime(pay.paid_at || pay.created_at, true)}
+                        </td>
+                        <td className="py-3 text-right">
+                          {pay.status === "paid" || pay.status === "refunded" ? (
+                            <PaymentReceiptButton
+                              planCode={pay.plan_code}
+                              orderId={pay.razorpay_order_id}
+                              paymentId={pay.razorpay_payment_id}
+                              paymentMethod={pay.payment_method}
+                              amountPaise={Number(pay.amount_paise || 0)}
+                              status={pay.status}
+                              customerEmail={ctx.email}
+                              customerName={ctx.profile?.full_name ?? ""}
+                              paidAtIso={pay.paid_at || pay.created_at}
+                              refundId={row.refund_id}
+                              refundAmountPaise={Number(row.refund_amount_paise || 0)}
+                            />
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {payments.map((pay) => {
+                    const row = pay as PaymentRecord & {
+                      gateway_status?: string | null;
+                      refund_id?: string | null;
+                      refund_amount_paise?: number | null;
+                      refund_reason?: string | null;
+                    };
+                    return (
+                      <tr key={pay.id}>
+                        <td className="py-3 pr-4 font-mono text-xs">{pay.plan_code}</td>
+                        <td className="py-3 pr-4 font-mono text-xs">
+                          {pay.razorpay_order_id || "—"}
+                        </td>
+                        <td className="py-3 pr-4 font-mono text-xs">
+                          <div>{pay.razorpay_payment_id || "—"}</div>
+                          {pay.payment_method && (
+                            <div className="font-sans text-[11px] uppercase text-slate-500">
+                              {pay.payment_method}
+                            </div>
+                          )}
+                          {row.refund_id && (
+                            <div className="text-[11px] text-red-700">Refund: {row.refund_id}</div>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4 font-semibold">
+                          <div>{formatInrFromPaise(pay.amount_paise, true)}</div>
+                          {Number(row.refund_amount_paise || 0) > 0 && (
+                            <div className="text-[11px] font-normal text-red-700">
+                              Refunded {formatInrFromPaise(Number(row.refund_amount_paise), true)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4">
+                          <PaymentStatusBadge status={pay.status} gatewayStatus={row.gateway_status} />
+                          {row.refund_reason && (
+                            <p className="mt-0.5 text-[11px] text-slate-500">{row.refund_reason}</p>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4 text-xs text-slate-500">
+                          {formatIstDateTime(pay.paid_at || pay.created_at, true)}
+                        </td>
+                        <td className="py-3 text-right">
+                          {pay.status === "paid" || pay.status === "refunded" ? (
+                            <PaymentReceiptButton
+                              planCode={pay.plan_code}
+                              orderId={pay.razorpay_order_id}
+                              paymentId={pay.razorpay_payment_id}
+                              paymentMethod={pay.payment_method}
+                              amountPaise={Number(pay.amount_paise || 0)}
+                              status={pay.status}
+                              customerEmail={ctx.email}
+                              customerName={ctx.profile?.full_name ?? ""}
+                              paidAtIso={pay.paid_at || pay.created_at}
+                              refundId={row.refund_id}
+                              refundAmountPaise={Number(row.refund_amount_paise || 0)}
+                            />
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

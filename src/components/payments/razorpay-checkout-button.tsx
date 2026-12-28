@@ -42,9 +42,11 @@ export function RazorpayCheckoutButton({
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function startCheckout() {
     setError(null);
+    setNotice(null);
     setLoading(true);
     try {
       const isArticleSub = mode === "article_subscription";
@@ -90,6 +92,12 @@ export function RazorpayCheckoutButton({
           email: userEmail,
         },
         theme: { color: "#0B1F3A" },
+        modal: {
+          ondismiss: () => {
+            setLoading(false);
+            setNotice("Checkout dismissed — no payment was charged.");
+          },
+        },
         handler: async (response: {
           razorpay_order_id: string;
           razorpay_payment_id: string;
@@ -105,6 +113,20 @@ export function RazorpayCheckoutButton({
               isArticleSub ? response : { profileId, ...response }
             ),
           });
+          if (verifyRes.status === 202) {
+            const pendingJson = await verifyRes.json().catch(() => ({}));
+            setNotice(
+              pendingJson.message ||
+                "Payment authorized and awaiting confirmation from Razorpay."
+            );
+            router.push(
+              `/dashboard/billing?payment=processing&order_id=${encodeURIComponent(
+                response.razorpay_order_id
+              )}`
+            );
+            router.refresh();
+            return;
+          }
           if (verifyRes.ok) {
             const typeParam = isArticleSub ? "article" : "profile";
             router.push(
@@ -161,6 +183,7 @@ export function RazorpayCheckoutButton({
         )}
         {buttonLabel || `Pay ${formatInrFromPaise(amountPaise)} (INR)`}
       </Button>
+      {notice && <p className="text-xs text-amber-700">{notice}</p>}
       {error && <p className="text-xs text-red-600">{error}</p>}
     </div>
   );

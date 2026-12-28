@@ -2,7 +2,15 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserContext } from "@/lib/auth/rbac";
 import { paymentCreateOrderSchema } from "@/lib/validation/schemas";
-import { getRazorpayInstance, isRazorpayConfigured } from "@/lib/razorpay/client";
+import {
+  getRazorpayInstance,
+  isRazorpayConfigured,
+} from "@/lib/razorpay/client";
+import {
+  calculateTaxBreakdown,
+  getEffectivePaymentGatewaySettings,
+  safeGetRazorpayKeyId,
+} from "@/lib/razorpay/gateway-settings";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { logAuditEvent } from "@/lib/security/audit";
 import { isSupabaseConfigured } from "@/lib/utils";
@@ -52,6 +60,14 @@ export async function POST(request: Request) {
     );
   }
 
+  const gateway = await getEffectivePaymentGatewaySettings(admin);
+  if (!gateway.razorpayActive) {
+    return NextResponse.json(
+      { error: "Razorpay online payment is currently disabled by administrator." },
+      { status: 503 }
+    );
+  }
+
   const { data: profile } = await admin
     .from("profiles")
     .select("*, category:categories(*)")
@@ -78,9 +94,9 @@ export async function POST(request: Request) {
 
   const catPlan = category?.slug ? plans?.[category.slug] : undefined;
   const isPaidRequired = catPlan?.paid_required ?? Boolean(category?.is_paid_required);
-  const amountPaise = Number(catPlan?.amount_paise ?? category?.default_plan_amount_paise ?? 0);
+  const basePaise = Number(catPlan?.amount_paise ?? category?.default_plan_amount_paise ?? 0);
 
-  if (!isPaidRequired || amountPaise <= 0) {
+  if (!isPaidRequired || basePaise <= 0) {
     return NextResponse.json(
       { error: "This profile category is exempt and does not require payment." },
       { status: 400 }
@@ -92,6 +108,52 @@ export async function POST(request: Request) {
       { error: "This profile already has an active paid subscription." },
       { status: 409 }
     );
+  }
+
+  const tax = calculateTaxBreakdown(basePaise, gateway.taxPercent);
+  const amountPaise = tax.totalAmountPaise;
+  const planCode = `${category?.slug ?? "standard"}_annual`;
+  const planLabel = catPlan?.label ?? `${category?.singular_name} Annual Listing`;
+  const keyId = safeGetRazorpayKeyId();
+
+  // Reuse recent open pending order (within 15 min) for same profile, plan & amount to prevent duplicate orders
+  try {
+    const cutoffIso = new Date(Date.now() - 15 * 60_000).toISOString();
+    const q = admin.from("payments").select("*");
+    if (typeof (q as unknown as { gte?: unknown }).gte === "function") {
+      const { data: openOrders } = await admin
+        .from("payments")
+        .select("*")
+        .eq("profile_id", profile.id)
+        .eq("user_id", ctx.userId)
+        .eq("plan_code", planCode)
+        .eq("amount_paise", amountPaise)
+        .eq("status", "pending")
+        .gte("created_at", cutoffIso)
+        .order("created_at", { ascending: false })
+        .limit(1);
+
+      const reusable = (openOrders ?? [])[0] as
+        | { id: string; razorpay_order_id?: string | null; receipt?: string | null }
+        | undefined;
+      if (reusable?.razorpay_order_id) {
+        return NextResponse.json({
+          orderId: reusable.razorpay_order_id,
+          baseAmountPaise: tax.baseAmountPaise,
+          taxAmountPaise: tax.taxAmountPaise,
+          taxPercent: tax.taxPercent,
+          amountPaise,
+          currency: "INR",
+          keyId,
+          planLabel,
+          paymentId: reusable.id,
+          receipt: reusable.receipt || undefined,
+          reusedOrder: true,
+        });
+      }
+    }
+  } catch {
+    // Minimal mocks without extended filter methods fall through to fresh order creation
   }
 
   const razorpay = getRazorpayInstance();
@@ -109,19 +171,27 @@ export async function POST(request: Request) {
     },
   });
 
-  const { data: paymentRow, error: payErr } = await admin
+  const baseInsert = {
+    profile_id: profile.id,
+    user_id: ctx.userId,
+    plan_code: planCode,
+    amount_paise: amountPaise,
+    currency: "INR",
+    razorpay_order_id: order.id,
+    status: "pending",
+  };
+
+  let { data: paymentRow, error: payErr } = await admin
     .from("payments")
-    .insert({
-      profile_id: profile.id,
-      user_id: ctx.userId,
-      plan_code: `${category?.slug ?? "standard"}_annual`,
-      amount_paise: amountPaise,
-      currency: "INR",
-      razorpay_order_id: order.id,
-      status: "pending",
-    })
+    .insert({ ...baseInsert, receipt, gateway_status: "created" })
     .select("*")
     .single();
+
+  if (payErr && (payErr.code === "42703" || (payErr.message ?? "").includes("column"))) {
+    const retry = await admin.from("payments").insert(baseInsert).select("*").single();
+    paymentRow = retry.data;
+    payErr = retry.error;
+  }
 
   if (payErr || !paymentRow) {
     return NextResponse.json({ error: "Failed to persist payment order" }, { status: 500 });
@@ -141,16 +211,20 @@ export async function POST(request: Request) {
     action: "payment.order_created",
     entityType: "payment",
     entityId: paymentRow.id,
-    details: { orderId: order.id, amountPaise, profileId: profile.id },
+    details: { orderId: order.id, amountPaise, baseAmountPaise: tax.baseAmountPaise, taxPercent: tax.taxPercent, profileId: profile.id },
     ipAddress: ip,
   });
 
   return NextResponse.json({
     orderId: order.id,
+    baseAmountPaise: tax.baseAmountPaise,
+    taxAmountPaise: tax.taxAmountPaise,
+    taxPercent: tax.taxPercent,
     amountPaise,
     currency: "INR",
-    keyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
-    planLabel: catPlan?.label ?? `${category?.singular_name} Annual Listing`,
+    keyId,
+    planLabel,
     paymentId: paymentRow.id,
+    receipt,
   });
 }

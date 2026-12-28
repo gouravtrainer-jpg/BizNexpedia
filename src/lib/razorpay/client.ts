@@ -1,28 +1,67 @@
 import crypto from "crypto";
 import Razorpay from "razorpay";
+import type { PaymentGatewayMode } from "@/types/database";
 
-export type PaymentMode = "manual" | "razorpay";
+export type PaymentMode = PaymentGatewayMode;
+
+function normalizeKeyCandidate(raw?: string | null): string {
+  const key = raw?.trim() ?? "";
+  if (!key || key.includes("your_key_id") || key.includes("placeholder")) {
+    return "";
+  }
+  return key;
+}
+
+export function doRazorpayKeyIdsMatch(): boolean {
+  const serverKey = normalizeKeyCandidate(process.env.RAZORPAY_KEY_ID);
+  const publicKey = normalizeKeyCandidate(process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID);
+  if (serverKey && publicKey) {
+    return serverKey === publicKey;
+  }
+  return true;
+}
+
+export function getRazorpayKeyId(): string {
+  if (!doRazorpayKeyIdsMatch()) {
+    return "";
+  }
+  return (
+    normalizeKeyCandidate(process.env.RAZORPAY_KEY_ID) ||
+    normalizeKeyCandidate(process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID) ||
+    ""
+  );
+}
+
+export function getRazorpayKeyMode(): "test" | "live" | "unconfigured" {
+  if (!doRazorpayKeyIdsMatch()) return "unconfigured";
+  const keyId = getRazorpayKeyId();
+  if (!keyId || !hasRazorpayCredentials()) return "unconfigured";
+  if (keyId.startsWith("rzp_live_")) return "live";
+  return "test";
+}
 
 export function hasRazorpayCredentials(): boolean {
-  const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID?.trim();
-  const secret = process.env.RAZORPAY_KEY_SECRET?.trim();
+  if (!doRazorpayKeyIdsMatch()) return false;
+  const keyId = getRazorpayKeyId();
+  const secret = process.env.RAZORPAY_KEY_SECRET?.trim() ?? "";
   return Boolean(
     keyId &&
       secret &&
-      !keyId.includes("your_key_id") &&
-      !secret.includes("your_razorpay")
+      !secret.includes("your_razorpay") &&
+      !secret.includes("placeholder")
   );
 }
 
 export function hasRazorpayWebhookSecret(): boolean {
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET?.trim();
-  return Boolean(secret && !secret.includes("your_webhook"));
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET?.trim() ?? "";
+  return Boolean(secret && !secret.includes("your_webhook") && !secret.includes("placeholder"));
 }
 
 export function getConfiguredPaymentMode(): PaymentMode {
   const explicit = process.env.PAYMENT_MODE?.trim().toLowerCase();
   if (explicit === "manual") return "manual";
   if (explicit === "razorpay") return "razorpay";
+  if (explicit === "both") return "both";
   return hasRazorpayCredentials() ? "razorpay" : "manual";
 }
 
@@ -38,8 +77,8 @@ export function isRazorpayConfigured(): boolean {
 }
 
 export function getRazorpayInstance(): Razorpay {
-  const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-  const secret = process.env.RAZORPAY_KEY_SECRET;
+  const keyId = getRazorpayKeyId();
+  const secret = process.env.RAZORPAY_KEY_SECRET?.trim() ?? "";
   if (!keyId || !secret) {
     throw new Error("Razorpay keys are not configured on the server.");
   }

@@ -185,11 +185,15 @@ export async function createManualSubscriptionRequest(params: {
   const cleanRef = (params.transactionReference ?? "").trim();
 
   const existing = await listUserSubscriptionRequests(params.userId, admin);
-  if (existing.some((r) => r.status === "pending" || r.status === "under_review")) {
+  const openConflict = existing.find(
+    (r) => r.status === "pending" || r.status === "under_review"
+  );
+  if (openConflict) {
     return {
       conflict: "You already have an open manual subscription request currently under review.",
     };
   }
+  const correctionRequest = existing.find((r) => r.status === "more_info_required");
 
   // Prevent duplicate transaction reference / UTR submissions across users & history
   if (cleanRef.length > 0) {
@@ -208,9 +212,12 @@ export async function createManualSubscriptionRequest(params: {
         )
           .ilike("transaction_reference", cleanRef)
           .in("status", ["pending", "under_review", "approved"])
-          .limit(1);
+          .limit(5);
 
-        if ((dupReqs ?? []).length > 0) {
+        const conflicting = (dupReqs ?? []).filter(
+          (row) => !correctionRequest || row.id !== correctionRequest.id
+        );
+        if (conflicting.length > 0) {
           return {
             conflict:
               "This transaction reference / UTR has already been submitted. Verify the reference or contact support.",
@@ -255,11 +262,47 @@ export async function createManualSubscriptionRequest(params: {
     user_note: params.note,
   };
 
-  let { data, error } = await admin
-    .from("subscription_requests")
-    .insert(fullInsert)
-    .select("*")
-    .single();
+  let data: Record<string, unknown> | null = null;
+  let error: { code?: string; message?: string } | null = null;
+
+  if (correctionRequest) {
+    const resubmitUpdate = {
+      requested_account_type: params.accountType,
+      requested_plan_code: planCode,
+      status: "pending",
+      payment_method: params.paymentMethod ?? "Assisted / Offline Payment",
+      transaction_reference: cleanRef,
+      payment_amount_paise: params.paymentAmountPaise ?? null,
+      payment_date: params.paymentDate ?? null,
+      proof_storage_path: params.proofStoragePath || correctionRequest.proof_storage_path || "",
+      user_note: params.note,
+      updated_at: nowIso,
+    };
+    const upd = await admin
+      .from("subscription_requests")
+      .update(resubmitUpdate)
+      .eq("id", correctionRequest.id)
+      .eq("user_id", params.userId)
+      .eq("status", "more_info_required")
+      .select("*")
+      .maybeSingle();
+    data = (upd.data as Record<string, unknown> | null) ?? null;
+    error = upd.error;
+    if (error?.code === "23505") {
+      return {
+        conflict:
+          "This transaction reference / UTR has already been submitted. Verify the reference or contact support.",
+      };
+    }
+  } else {
+    const inserted = await admin
+      .from("subscription_requests")
+      .insert(fullInsert)
+      .select("*")
+      .single();
+    data = (inserted.data as Record<string, unknown> | null) ?? null;
+    error = inserted.error;
+  }
 
   if (error?.code === "23505") {
     return {
@@ -319,7 +362,7 @@ export async function createManualSubscriptionRequest(params: {
   let created: SubscriptionRequestRecord;
   if (!error && data) {
     created = {
-      ...(data as SubscriptionRequestRecord),
+      ...(data as unknown as SubscriptionRequestRecord),
       user_email: params.userEmail,
       user_name: params.userName,
     };
@@ -422,7 +465,11 @@ export async function reviewManualSubscriptionRequest(params: {
     }
   }
 
-  if (targetReq.status !== "pending" && targetReq.status !== "under_review") {
+  if (
+    targetReq.status !== "pending" &&
+    targetReq.status !== "under_review" &&
+    targetReq.status !== "more_info_required"
+  ) {
     return {
       ok: false,
       status: 409,
@@ -576,6 +623,8 @@ export async function reviewManualSubscriptionRequest(params: {
     action:
       params.decision === "approved"
         ? "admin.subscription_request.approved"
+        : params.decision === "more_info_required"
+        ? "admin.subscription_request.more_info_required"
         : params.decision === "under_review"
         ? "admin.subscription_request.under_review"
         : "admin.subscription_request.rejected",
@@ -603,14 +652,20 @@ export async function reviewManualSubscriptionRequest(params: {
       type:
         params.decision === "approved"
           ? "subscription_manual_approved"
+          : params.decision === "more_info_required"
+          ? "subscription_manual_more_info"
           : "subscription_manual_rejected",
       title:
         params.decision === "approved"
           ? "Premium Subscription Activated"
+          : params.decision === "more_info_required"
+          ? "Additional Payment Details Requested"
           : "Subscription Request Declined",
       message:
         params.decision === "approved"
           ? `An administrator approved your ${targetReq.requested_account_type} Premium request (${params.reason}). Active for ${cfg.validity_days} days.`
+          : params.decision === "more_info_required"
+          ? `Administrator requested clarification for your ${targetReq.requested_account_type} Premium request: ${params.reason}. Please update your details on the Billing page.`
           : `Your manual subscription request could not be approved (${params.reason}).`,
       actionUrl: "/dashboard/billing",
       recipientEmail: targetReq.user_email,

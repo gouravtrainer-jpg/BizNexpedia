@@ -366,7 +366,20 @@ export interface AccountSubscriptionConfig {
   max_premium_storage_bytes: number;
 }
 
-export type SubscriptionRequestStatus = "pending" | "under_review" | "approved" | "rejected";
+export type SubscriptionRequestStatus =
+  | "pending"
+  | "under_review"
+  | "more_info_required"
+  | "approved"
+  | "rejected";
+
+export type PaymentGatewayMode = "manual" | "razorpay" | "both";
+
+export interface PaymentGatewayConfig {
+  manual_enabled: boolean;
+  razorpay_enabled: boolean;
+  tax_percent: number;
+}
 
 export interface SubscriptionRequestRecord {
   id: string;
@@ -464,7 +477,12 @@ export interface PaymentRecord {
   failure_reason: string | null;
   refund_id: string | null;
   refund_amount_paise: number | null;
+  refund_reason?: string | null;
+  gateway_status?: string | null;
+  receipt?: string | null;
   reconciliation_notes: string;
+  reconciled_at?: string | null;
+  refunded_at?: string | null;
   paid_at: string | null;
   created_at: string;
 }
@@ -605,6 +623,13 @@ export interface ArticlePaymentRecord {
   status: PaymentStatus;
   payment_method: string | null;
   failure_reason: string | null;
+  refund_id?: string | null;
+  refund_amount_paise?: number | null;
+  refund_reason?: string | null;
+  gateway_status?: string | null;
+  receipt?: string | null;
+  reconciled_at?: string | null;
+  refunded_at?: string | null;
   paid_at: string | null;
   created_at: string;
 }

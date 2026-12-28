@@ -4,10 +4,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdminApi } from "@/lib/auth/rbac";
 import {
   adminManualPaymentInstructionsSchema,
+  adminPaymentGatewayConfigSchema,
   adminSubscriptionConfigUpdateSchema,
 } from "@/lib/validation/schemas";
 import { ACCOUNT_SUBSCRIPTION_SETTING_KEY } from "@/lib/subscriptions/account-entitlements";
 import { MANUAL_PAYMENT_INSTRUCTIONS_KEY } from "@/lib/subscriptions/manual-requests";
+import { PAYMENT_GATEWAY_CONFIG_KEY } from "@/lib/razorpay/gateway-settings";
 import { logAuditEvent } from "@/lib/security/audit";
 import { getClientIp } from "@/lib/security/rate-limit";
 import { isSupabaseConfigured } from "@/lib/utils";
@@ -185,6 +187,63 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ ok: true, instructions: nextInstructions });
+  }
+
+  if (
+    typeof rawBody === "object" &&
+    rawBody !== null &&
+    (rawBody as { mode?: unknown }).mode === "payment_gateway_config"
+  ) {
+    const parsedGateway = adminPaymentGatewayConfigSchema.safeParse(rawBody);
+    if (!parsedGateway.success) {
+      return NextResponse.json(
+        { error: parsedGateway.error.issues[0]?.message || "Invalid payment gateway settings." },
+        { status: 400 }
+      );
+    }
+
+    const g = parsedGateway.data;
+    if (!g.manualEnabled && !g.razorpayEnabled) {
+      return NextResponse.json(
+        { error: "Keep at least one payment method enabled (Manual or Razorpay)." },
+        { status: 400 }
+      );
+    }
+
+    const nextGateway = {
+      manual_enabled: g.manualEnabled,
+      razorpay_enabled: g.razorpayEnabled,
+      tax_percent: Math.round(g.taxPercent * 100) / 100,
+    };
+
+    const { error: gwErr } = await admin.from("admin_settings").upsert(
+      {
+        setting_key: PAYMENT_GATEWAY_CONFIG_KEY,
+        setting_value: nextGateway,
+        is_public: true,
+        updated_by: auth.ctx.userId,
+      },
+      { onConflict: "setting_key" }
+    );
+
+    if (gwErr) {
+      return NextResponse.json(
+        { error: "Failed to save payment gateway configuration." },
+        { status: 500 }
+      );
+    }
+
+    await logAuditEvent({
+      actorId: auth.ctx.userId,
+      actorRole: auth.ctx.roles[0] ?? "admin",
+      action: "admin.settings.payment_gateway_updated",
+      entityType: "admin_settings",
+      entityId: PAYMENT_GATEWAY_CONFIG_KEY,
+      details: nextGateway,
+      ipAddress: getClientIp(request),
+    });
+
+    return NextResponse.json({ ok: true, config: nextGateway });
   }
 
   const parsed = settingsUpdateSchema.safeParse(rawBody);

@@ -42,6 +42,7 @@ export function ManualSubscriptionRequestCard({
   paymentInstructions,
   supportEmail = "hello@biznexpedia.com",
   paymentMode = "manual",
+  manualEnabled = true,
 }: {
   defaultAccountType: AccountType;
   individualPricePaise: number;
@@ -50,7 +51,8 @@ export function ManualSubscriptionRequestCard({
   existingRequests: SubscriptionRequestRecord[];
   paymentInstructions?: ManualPaymentInstructions | null;
   supportEmail?: string;
-  paymentMode?: "manual" | "razorpay";
+  paymentMode?: "manual" | "razorpay" | "both";
+  manualEnabled?: boolean;
 }) {
   const router = useRouter();
   const proofInputRef = useRef<HTMLInputElement | null>(null);
@@ -77,6 +79,9 @@ export function ManualSubscriptionRequestCard({
   const openReq = existingRequests.find(
     (r) => r.status === "pending" || r.status === "under_review"
   );
+  const moreInfoReq = !openReq
+    ? existingRequests.find((r) => r.status === "more_info_required")
+    : undefined;
   const instructionsConfigured = hasConfiguredDetails(paymentInstructions);
 
   function handlePlanChange(nextPlan: AccountType) {
@@ -165,13 +170,16 @@ export function ManualSubscriptionRequestCard({
             <CardTitle className="text-base">
               {paymentMode === "manual"
                 ? "Manual UPI / Bank Transfer & Activation Request"
-                : "Manual / Offline Payment Activation Request"}
+                : "Option B: Pay Manually — UPI / Bank Transfer"}
             </CardTitle>
             <CardDescription>
               Submit offline UPI or bank transfer details and optional screenshot proof for administrator verification. Premium activates only after an authorized administrator verifies your payment against actual bank/UPI records.
             </CardDescription>
           </div>
           {paymentMode === "manual" && <Badge variant="royal">Manual Payment Mode</Badge>}
+          {paymentMode === "both" && manualEnabled && (
+            <Badge variant="outline">Offline Transfer Option</Badge>
+          )}
         </div>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -269,6 +277,25 @@ export function ManualSubscriptionRequestCard({
           </div>
         )}
 
+        {moreInfoReq && !isPremiumActive && (
+          <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <div>
+              <p className="font-semibold">
+                Additional Payment Information Requested ({moreInfoReq.requested_account_type} Premium)
+              </p>
+              {moreInfoReq.admin_note && (
+                <p className="mt-0.5 text-amber-900">
+                  Admin note: <strong>{moreInfoReq.admin_note}</strong>
+                </p>
+              )}
+              <p className="mt-0.5 text-amber-800">
+                Please correct your UTR / payment proof below and resubmit for verification.
+              </p>
+            </div>
+          </div>
+        )}
+
         {openReq ? (
           <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
             <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
@@ -288,7 +315,7 @@ export function ManualSubscriptionRequestCard({
             </div>
           </div>
         ) : (
-          !isPremiumActive && (
+          !isPremiumActive && manualEnabled && (
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
                 <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
@@ -456,7 +483,11 @@ export function ManualSubscriptionRequestCard({
                         : "warning"
                     }
                   >
-                    {req.status === "under_review" ? "Under Review" : req.status}
+                    {req.status === "under_review"
+                      ? "Under Review"
+                      : req.status === "more_info_required"
+                      ? "More Info Required"
+                      : req.status}
                   </Badge>
                 </div>
               ))}

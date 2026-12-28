@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, Lock, ShieldCheck } from "lucide-react";
 import { getPlatformPricingOverview } from "@/lib/data/pricing";
 import { getCurrentUserContext } from "@/lib/auth/rbac";
+import { getEffectivePaymentGatewaySettings } from "@/lib/razorpay/gateway-settings";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { formatInrFromPaise } from "@/lib/india/constants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,9 +18,16 @@ export const metadata = {
 };
 
 export default async function PricingPage() {
-  const [{ accountConfig }, ctx] = await Promise.all([
+  const [{ accountConfig }, ctx, gateway] = await Promise.all([
     getPlatformPricingOverview(),
     getCurrentUserContext(),
+    (async () => {
+      try {
+        return await getEffectivePaymentGatewaySettings(createAdminClient());
+      } catch {
+        return await getEffectivePaymentGatewaySettings();
+      }
+    })(),
   ]);
 
   function ctaHref(target: string) {
@@ -42,6 +51,23 @@ export default async function PricingPage() {
           <p className="mt-4 max-w-2xl text-base text-slate-300">
             Start free with a structured knowledge profile. Upgrade only when you want public contact details, WhatsApp, Instagram, Google Maps, website links, and expanded media uploads.
           </p>
+          <div className="mt-5 flex flex-wrap gap-2 text-xs">
+            <Badge variant="outline" className="border-slate-600 text-slate-200">
+              {gateway.taxPercent > 0
+                ? `Plus ${gateway.taxPercent}% GST at online checkout`
+                : "Tax-inclusive pricing (0% extra GST)"}
+            </Badge>
+            {gateway.razorpayActive && (
+              <Badge variant="outline" className="border-emerald-500/50 text-emerald-200">
+                Pay Online: Razorpay (UPI, Cards, NetBanking, Wallets)
+              </Badge>
+            )}
+            {gateway.manualEnabled && (
+              <Badge variant="outline" className="border-gold-400/50 text-gold-200">
+                Pay Manually: Verified UPI / Bank Transfer
+              </Badge>
+            )}
+          </div>
         </div>
       </section>
 

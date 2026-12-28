@@ -1,36 +1,38 @@
-# BizNexpedia — Remaining Blockers & Manual Actions
+# Remaining External Blockers — BizNexPedia Dual Payment Release
 
-- **Updated:** 2026-12-27 16:56 IST
-- **Project:** BizNexpedia (`https://biznexpedia.com`, `kgqkvetdhtvlkvktdind`)
-
----
-
-## 1. Completed Release Actions (Brand `BRD`)
-- **Database Migration (`202612280001_brand_profile_enhancement.sql`):** Applied & verified live on `kgqkvetdhtvlkvktdind` at version `20261227111131` (`16/16` migrations applied under explicit owner backup waiver; `33` Brand fields `1..33`, `0` duplicates, `Shridha BrandLift Technologies` intact, `43/43` RLS tables, `10` storage policies, `0` new advisor warnings).
-- **Local Verification (`30` test files / `146` tests):** `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` (`45/45` pages) passed cleanly; commit `8ebff26` pushed to `origin/main` and verified live on `https://biznexpedia.com` (`BRAND_NEW_UI=True`, `EXPLORE_NEW_UI=True`, `/api/health` `200`, `GOOGLE_ENABLED=True`).
+**Date:** 2026-12-28  
+**Project:** BizNexpedia (`https://biznexpedia.com`)  
+**Supabase Reference:** `kgqkvetdhtvlkvktdind`  
 
 ---
 
-## 2. Supabase Auth Security Settings (`AUTH-01` — Manual Dashboard)
+## Summary of Completed vs Externally Blocked Items
 
-1. **Leaked Password Protection & OAuth Dashboard Verification**
-   - **Status:** **BLOCKED** (`get_advisors` confirms `auth_leaked_password_protection` `WARN` is still disabled live; Supabase MCP cannot read or mutate Auth password, Site URL, Redirect URL, or Google provider dashboard settings).
-   - **Required Actions in Supabase Dashboard (`kgqkvetdhtvlkvktdind`):**
-     - **Authentication → Sign In / Password Settings:** Enable **Leaked Password Protection** (`HaveIBeenPwned.org`) and require minimum length `>= 8` with complexity.
-     - **Authentication → URL Configuration:** Verify **Site URL** = `https://biznexpedia.com` and **Redirect URLs** includes `https://biznexpedia.com/auth/callback`.
-     - **Authentication → Sign In / Providers → Google:** Verify Google OAuth is enabled and callback URL is `https://kgqkvetdhtvlkvktdind.supabase.co/auth/v1/callback`.
+- **Completed Locally & Verified (`PASS`):** Full Dual Payment architecture (`manual`, `razorpay`, `both`), Key ID mismatch guard, tax/GST breakdown, 15-min duplicate order reuse, live `payments.fetch` & `authorized` (`202`) checks, all 6 webhook handlers, Admin Refunds/Reconciliation/Search/Filters/CSV Export, 6 KPIs, `/pricing` dual mode & GST display, `/dashboard/billing` Activation/Expiry dates + printable Receipts, and `31/31` test files (`158/158` tests) + `tsc` + `next lint` + `next build`.
+- **Completed on Production Database (`PASS`):** Migration `202612280002_dual_payment_gateway` applied and verified on `kgqkvetdhtvlkvktdind` (`version: 20261228060045`, 17/17 migrations synced, `individual`/`business`/`brand`/`organisation`/`institution`/`doctor` active, RLS `true`).
 
 ---
 
-## 3. Hostinger Rebuild & Live Authenticated E2E QA (`QA-LIVE-01`)
+## External Blockers Requiring Owner Dashboard Action
 
-2. **Hostinger hPanel Deployment & Runtime Log Verification**
-   - **Status:** Depends on Hostinger hPanel (no Hostinger API/SSH/MCP integration in this environment). After `git push origin main`, trigger/verify Hostinger Node.js 22 build (`npm install`, `npm run build`, `npm run start`), inspect build/runtime logs, verify `CRON_SECRET` cron execution, and preserve `PAYMENT_MODE=manual`.
+### 1. Hostinger Environment Variables (`PAYMENT_MODE=both` & Razorpay Live/Test Credentials)
+- **Status:** `BLOCKED (No Hostinger hPanel / Live Secret Access)`
+- **Observed Live State:** `https://biznexpedia.com/api/health` reports `"paymentMode": "manual"`, `"razorpayConfigured": false`, `"webhookConfigured": false`; local `.env.local` has placeholders/empty values for `NEXT_PUBLIC_RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, and `CRON_SECRET`.
+- **Action Required in Hostinger hPanel:** Configure real Razorpay credentials securely (Test keys first for Phase 13 QA, then Live `rzp_live_*` keys for Phase 14 Go-Live), ensuring `RAZORPAY_KEY_ID` and `NEXT_PUBLIC_RAZORPAY_KEY_ID` match identically.
 
-3. **Authenticated Browser E2E QA (`NOT TESTED`)**
-   - **Status:** No Chrome DevTools debugging session (`DevToolsActivePort` missing) and no dedicated non-founder QA contributor/admin account credentials exist locally.
-   - **Required Smoke Pass (Using Dedicated QA Account After Migration & Hostinger Deploy):**
-     - Login & Google OAuth -> `/dashboard`
-     - Brand (`BRD`) 7-section creation -> Logo/Cover/Gallery upload -> Save Draft -> Reload -> Preview -> Edit -> Submit for Review
-     - Admin moderation -> Inspect Brand Leadership & Official Sources -> Correction note & Approve -> Public Profile rendering (empty sections hidden, private docs excluded)
-     - Regression spot-check on `IND`, `DOC`, `BIZ`, `ORG`, `INS`, Articles, and Manual Payment proof flow.
+### 2. Razorpay Dashboard Webhook Configuration
+- **Status:** `BLOCKED (Requires Razorpay Merchant Dashboard Access)`
+- **Action Required:** Configure `https://biznexpedia.com/api/webhooks/razorpay` in Razorpay Webhooks (Test Mode first, then Live Mode) subscribed to `payment.authorized`, `payment.captured`, `order.paid`, `payment.failed`, `refund.created`, and `refund.processed`, using the exact secret stored in `RAZORPAY_WEBHOOK_SECRET`.
+
+### 3. Hostinger Managed Node.js Deployment & Browser Verification
+- **Status:** `BLOCKED (No Hostinger API/SSH/hPanel Access & Chrome Remote Debugging Disabled)`
+- **Observed State:** Browser DevTools failed to attach to Chrome (`DevToolsActivePort` missing; `chrome://inspect/#remote-debugging` not enabled). No Hostinger CLI/MCP/API token exists in the workspace.
+- **Action Required:** Trigger/verify Hostinger deployment of `origin/main` (`npm install && npm run build && npm run start` on Node.js 22 LTS), inspect runtime logs, and optionally enable `chrome://inspect/#remote-debugging` if you want automated browser QA after deployment.
+
+### 4. End-to-End Live Test & Controlled Live Transaction Verification (Phases 13 & 15)
+- **Status:** `NOT TESTED (Blocked Until Blockers 1–3 Complete)`
+- **Action Required:** After Hostinger deploys with Test keys -> toggle **Both Simultaneous** in `/admin/settings` -> verify one Razorpay Test checkout, failed payment, webhook retry, refund, and manual request on `https://biznexpedia.com`, before switching Hostinger env vars to Live credentials and verifying one controlled low-value real transaction.
+
+### 5. Pre-Existing Supabase Auth Dashboard Warning (`auth_leaked_password_protection`)
+- **Status:** `BLOCKED (Requires Supabase Auth Dashboard Toggle)`
+- **Observed State:** Supabase Security Advisor reports HaveIBeenPwned leaked-password protection disabled on `kgqkvetdhtvlkvktdind` Auth settings. Enable under **Authentication -> Password Settings** in Supabase Dashboard.

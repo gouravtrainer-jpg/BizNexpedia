@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Clock, Loader2, X } from "lucide-react";
+import { Check, Clock, HelpCircle, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -18,10 +18,14 @@ export function ManualSubscriptionRequestActions({
   const router = useRouter();
   const [reason, setReason] = useState("");
   const [internalNotes, setInternalNotes] = useState(existingInternalNotes);
-  const [busy, setBusy] = useState<"under_review" | "approved" | "rejected" | null>(null);
+  const [busy, setBusy] = useState<
+    "under_review" | "approved" | "rejected" | "more_info_required" | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleDecision(decision: "under_review" | "approved" | "rejected") {
+  async function handleDecision(
+    decision: "under_review" | "approved" | "rejected" | "more_info_required"
+  ) {
     const trimmed =
       reason.trim() ||
       (decision === "under_review" ? "Marked under administrative review." : "");
@@ -85,6 +89,22 @@ export function ManualSubscriptionRequestActions({
               <Clock className="h-3.5 w-3.5" />
             )}
             Mark Under Review
+          </Button>
+        )}
+        {currentStatus !== "more_info_required" && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={Boolean(busy)}
+            onClick={() => void handleDecision("more_info_required")}
+            className="h-8 border-amber-300 text-amber-800 hover:bg-amber-50"
+          >
+            {busy === "more_info_required" ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <HelpCircle className="h-3.5 w-3.5" />
+            )}
+            Request Info
           </Button>
         )}
         <Button

@@ -31,8 +31,9 @@ export async function POST(request: Request) {
 
   const eventType = payload.event ?? "unknown";
   const paymentEntity = payload.payload?.payment?.entity;
+  const orderEntity = payload.payload?.order?.entity;
   const refundEntity = payload.payload?.refund?.entity;
-  const entityId = paymentEntity?.id ?? refundEntity?.id;
+  const entityId = paymentEntity?.id ?? refundEntity?.id ?? orderEntity?.id;
   const eventId = headerEventId || (entityId ? `${eventType}_${entityId}` : "");
 
   if (!eventId) {

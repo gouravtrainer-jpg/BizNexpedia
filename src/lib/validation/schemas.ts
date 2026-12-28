@@ -265,13 +265,31 @@ export const adminManualPaymentInstructionsSchema = z.object({
 });
 
 export const adminSubscriptionRequestActionSchema = z.object({
-  decision: z.enum(["under_review", "approved", "rejected"]),
+  decision: z.enum(["under_review", "more_info_required", "approved", "rejected"]),
   reason: z
     .string()
     .trim()
     .min(4, "Provide a brief administrative reason for this decision.")
     .max(600),
   internalNotes: z.string().trim().max(600).optional().default(""),
+});
+
+export const adminPaymentGatewayConfigSchema = z.object({
+  mode: z.literal("payment_gateway_config"),
+  manualEnabled: z.boolean(),
+  razorpayEnabled: z.boolean(),
+  taxPercent: z.number().min(0).max(28).default(0),
+});
+
+export const adminPaymentRefundSchema = z.object({
+  scope: z.enum(["profile", "account"]),
+  paymentId: z.string().uuid(),
+  amountPaise: z.number().int().positive().max(50_000_000).optional(),
+  reason: z
+    .string()
+    .trim()
+    .min(5, "Provide a mandatory refund reason (min 5 characters).")
+    .max(500),
 });
 
 export const adminSubscriptionConfigUpdateSchema = z.object({

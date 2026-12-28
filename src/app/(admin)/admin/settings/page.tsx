@@ -1,12 +1,13 @@
 import { requireAdminUser } from "@/lib/auth/rbac";
 import { getAccountSubscriptionConfig } from "@/lib/subscriptions/account-entitlements";
 import { getManualPaymentInstructions } from "@/lib/subscriptions/manual-requests";
-import { getConfiguredPaymentMode } from "@/lib/razorpay/client";
+import { getEffectivePaymentGatewaySettings } from "@/lib/razorpay/gateway-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CategoryPricingRow } from "@/components/admin/category-pricing-row";
 import { ManualPaymentSettingsPanel } from "@/components/admin/manual-payment-settings-panel";
+import { PaymentGatewaySettingsPanel } from "@/components/admin/payment-gateway-settings-panel";
 import { SubscriptionSettingsPanel } from "@/components/admin/subscription-settings-panel";
 import type { Category } from "@/types/database";
 
@@ -21,12 +22,12 @@ export default async function AdminSettingsPage() {
     admin = await createClient();
   }
 
-  const [{ data: categories }, accountConfig, manualInstructions] = await Promise.all([
+  const [{ data: categories }, accountConfig, manualInstructions, gatewaySettings] = await Promise.all([
     admin.from("categories").select("*").order("sort_order"),
     getAccountSubscriptionConfig(admin),
     getManualPaymentInstructions(admin),
+    getEffectivePaymentGatewaySettings(admin),
   ]);
-  const paymentMode = getConfiguredPaymentMode();
 
   return (
     <div className="space-y-6">
@@ -65,10 +66,30 @@ export default async function AdminSettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
+            Dual Payment Gateway &amp; Tax Configuration
+          </CardTitle>
+          <CardDescription>
+            Independently enable or disable Manual Payment and Razorpay Online Payment, view gateway health, and set optional GST/tax percentage.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!ctx.isAdmin ? (
+            <p className="text-sm text-slate-500">
+              Administrator privileges are required to modify payment gateway settings.
+            </p>
+          ) : (
+            <PaymentGatewaySettingsPanel initialGateway={gatewaySettings} />
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">
             Manual Payment Instructions (UPI / Bank Transfer)
           </CardTitle>
           <CardDescription>
-            Configure the real UPI or bank transfer details displayed to users while <code className="font-mono">PAYMENT_MODE=manual</code> is active. Leave blank if payment details should be shared only via support.
+            Configure the real UPI or bank transfer details displayed to users when Manual Payment is enabled. Leave blank if payment details should be shared only via support.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -79,7 +100,8 @@ export default async function AdminSettingsPage() {
           ) : (
             <ManualPaymentSettingsPanel
               initialInstructions={manualInstructions}
-              paymentMode={paymentMode}
+              paymentMode={gatewaySettings.envMode}
+              manualEnabled={gatewaySettings.manualEnabled}
             />
           )}
         </CardContent>

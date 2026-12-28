@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserContext } from "@/lib/auth/rbac";
 import { subscriptionRequestCreateSchema } from "@/lib/validation/schemas";
 import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitlements";
+import { getEffectivePaymentGatewaySettings } from "@/lib/razorpay/gateway-settings";
 import {
   createManualSubscriptionRequest,
   listUserSubscriptionRequests,
@@ -91,6 +92,14 @@ export async function POST(request: Request) {
   }
 
   try {
+    const gateway = await getEffectivePaymentGatewaySettings(admin);
+    if (!gateway.manualEnabled) {
+      return NextResponse.json(
+        { error: "Manual payment submissions are currently disabled by administrator." },
+        { status: 503 }
+      );
+    }
+
     // Authoritatively resolve user's actual account type from centralized entitlements
     const entitlement = await getUserAccountEntitlement(ctx.userId, { client: admin });
     if (entitlement.isPremiumActive) {
