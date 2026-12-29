@@ -51,6 +51,7 @@ vi.mock("@/lib/auth/ensure-user-profile", () => ({
 import { POST as registerPost } from "@/app/api/auth/register/route";
 import { POST as resendOtpPost } from "@/app/api/auth/resend-otp/route";
 import { POST as verifyOtpPost } from "@/app/api/auth/verify-otp/route";
+import { getAuthErrorDisplayMessage, mapOAuthCallbackErrorKey } from "@/lib/auth/oauth";
 import { verifyOtpSchema } from "@/lib/validation/schemas";
 
 const ORIGINAL_ENV = { ...process.env };
@@ -275,5 +276,20 @@ describe("Registration Email OTP Verification & Repeated Signup Handling", () =>
       })
     );
     expect(resAlready.status).toBe(409);
+  });
+
+  it("maps expired email confirmation link callbacks (access_denied + otp_expired) to session_expired instead of google_cancelled", () => {
+    const mapped = mapOAuthCallbackErrorKey({
+      error: "access_denied",
+      errorCode: "otp_expired",
+      errorDescription: "Email link is invalid or has expired",
+    });
+    expect(mapped).toBe("session_expired");
+    const msg = getAuthErrorDisplayMessage(mapped);
+    expect(msg).toContain("already been used or has expired");
+    expect(msg).not.toContain("Google sign-in was cancelled");
+
+    // Genuine pure Google OAuth cancellation still maps to google_cancelled
+    expect(mapOAuthCallbackErrorKey({ error: "access_denied" })).toBe("google_cancelled");
   });
 });

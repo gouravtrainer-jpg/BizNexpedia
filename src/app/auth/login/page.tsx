@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Lock, Mail, AlertCircle } from "lucide-react";
 import {
   getAuthErrorDisplayMessage,
+  mapOAuthCallbackErrorKey,
   sanitizeAuthRedirectPath,
 } from "@/lib/auth/oauth";
 import { loginSchema } from "@/lib/validation/schemas";
@@ -34,6 +35,25 @@ function LoginFormInner() {
     getAuthErrorDisplayMessage(urlError)
   );
   const [oauthPending, setOauthPending] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.location.hash) return;
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const hashError = hashParams.get("error");
+    const hashCode = hashParams.get("error_code");
+    const hashDesc = hashParams.get("error_description");
+    if (hashError || hashCode || hashDesc) {
+      const mappedKey = mapOAuthCallbackErrorKey({
+        error: hashError,
+        errorCode: hashCode,
+        errorDescription: hashDesc,
+      });
+      const msg = getAuthErrorDisplayMessage(mappedKey);
+      if (msg) {
+        setServerError(msg);
+      }
+    }
+  }, []);
 
   const {
     register,

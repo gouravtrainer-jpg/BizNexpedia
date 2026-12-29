@@ -113,6 +113,25 @@ export function mapOAuthCallbackErrorKey(params: {
     .toLowerCase();
 
   if (
+    combined.includes("code verifier") ||
+    combined.includes("bad_code_verifier") ||
+    combined.includes("code challenge")
+  ) {
+    return "email_verified_sign_in";
+  }
+
+  if (
+    combined.includes("otp_expired") ||
+    combined.includes("email link") ||
+    combined.includes("expired") ||
+    combined.includes("session_expired") ||
+    combined.includes("flow_state_not_found") ||
+    combined.includes("invalid_grant")
+  ) {
+    return "session_expired";
+  }
+
+  if (
     combined.includes("access_denied") ||
     combined.includes("cancelled") ||
     combined.includes("canceled") ||
@@ -149,24 +168,6 @@ export function mapOAuthCallbackErrorKey(params: {
     return "account_conflict";
   }
 
-  if (
-    combined.includes("code verifier") ||
-    combined.includes("bad_code_verifier") ||
-    combined.includes("code challenge")
-  ) {
-    return "email_verified_sign_in";
-  }
-
-  if (
-    combined.includes("expired") ||
-    combined.includes("otp_expired") ||
-    combined.includes("session_expired") ||
-    combined.includes("flow_state_not_found") ||
-    combined.includes("invalid_grant")
-  ) {
-    return "session_expired";
-  }
-
   return "auth_callback_failed";
 }
 
@@ -186,7 +187,7 @@ export function getAuthErrorDisplayMessage(errorKey?: string | null): string | n
     case "email_verified_sign_in":
       return "Your email verification link was processed, or was opened in a different browser/tab. Please sign in below with your email and password.";
     case "session_expired":
-      return "Your sign-in session or authorization code expired. Please try again.";
+      return "Your verification link or sign-in code has already been used or has expired. If you already verified your email, sign in below with your email and password — otherwise request a new code.";
     case "auth_callback_failed":
       return "Verification or sign-in link expired or could not be completed. Please try again.";
     default:
