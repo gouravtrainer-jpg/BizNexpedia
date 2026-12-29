@@ -5,19 +5,15 @@ const {
   mockSignUp,
   mockVerifyOtp,
   mockResend,
-  mockGenerateLink,
   mockEnsureUserProfile,
   mockAdminFrom,
-  mockFetch,
 } = vi.hoisted(() => ({
   mockCheckRateLimit: vi.fn(),
   mockSignUp: vi.fn(),
   mockVerifyOtp: vi.fn(),
   mockResend: vi.fn(),
-  mockGenerateLink: vi.fn(),
   mockEnsureUserProfile: vi.fn(),
   mockAdminFrom: vi.fn(),
-  mockFetch: vi.fn(),
 }));
 
 vi.mock("@/lib/security/rate-limit", () => ({
@@ -37,11 +33,6 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    auth: {
-      admin: {
-        generateLink: mockGenerateLink,
-      },
-    },
     from: mockAdminFrom,
   }),
 }));
@@ -53,7 +44,6 @@ vi.mock("@/lib/auth/ensure-user-profile", () => ({
 import { POST as registerPost } from "@/app/api/auth/register/route";
 import { POST as resendOtpPost } from "@/app/api/auth/resend-otp/route";
 import { POST as verifyOtpPost } from "@/app/api/auth/verify-otp/route";
-import { sendRegistrationOtpEmail } from "@/lib/email/auth-otp";
 import { verifyOtpSchema } from "@/lib/validation/schemas";
 
 const ORIGINAL_ENV = { ...process.env };
@@ -82,12 +72,10 @@ describe("Registration Email OTP Verification & Repeated Signup Handling", () =>
         eq: async () => ({ data: [{ role: "contributor" }], error: null }),
       }),
     });
-    vi.stubGlobal("fetch", mockFetch);
   });
 
   afterEach(() => {
     process.env = { ...ORIGINAL_ENV };
-    vi.unstubAllGlobals();
   });
 
   it("validates 6-8 digit numeric OTP codes cleanly and rejects invalid formats", () => {
@@ -114,21 +102,18 @@ describe("Registration Email OTP Verification & Repeated Signup Handling", () =>
     );
   });
 
-  it("dispatches raw email_otp via Resend on live-configured environments without using link-only templates", async () => {
-    process.env.RESEND_API_KEY = "re_test_key";
-    process.env.EMAIL_FROM = "noreply@biznexpedia.com";
-
-    mockGenerateLink.mockResolvedValue({
+  it("creates new contributor cleanly via single atomic signUp call and requires email OTP", async () => {
+    mockSignUp.mockResolvedValue({
       data: {
-        user: { id: "u-new-1", email: "newuser@example.in" },
-        properties: {
-          email_otp: "482910",
-          action_link: "https://example.supabase.co/auth/v1/verify?token=abc",
+        user: {
+          id: "u-new-1",
+          email: "newuser@example.in",
+          identities: [{ id: "id-1" }],
         },
+        session: null,
       },
       error: null,
     });
-    mockFetch.mockResolvedValue(new Response(JSON.stringify({ id: "mail-1" }), { status: 200 }));
 
     const res = await registerPost(
       jsonRequest("https://biznexpedia.com/api/auth/register", {
@@ -142,25 +127,37 @@ describe("Registration Email OTP Verification & Repeated Signup Handling", () =>
     const json = await res.json();
 
     expect(res.status).toBe(201);
-    expect(json).toMatchObject({
+    expect(json).toEqual({
       ok: true,
       email: "newuser@example.in",
       requiresEmailOtp: true,
-      otpDelivery: "resend",
+      redirectTo: "/dashboard",
     });
-    expect(mockFetch).toHaveBeenCalledTimes(1);
-    const fetchPayload = JSON.parse(
-      (mockFetch.mock.calls[0]?.[1] as { body?: string })?.body || "{}"
-    );
-    expect(fetchPayload.subject).toContain("482910");
-    expect(fetchPayload.text).toContain("482910");
-    expect(fetchPayload.html).toContain("482910");
+    expect(mockEnsureUserProfile).toHaveBeenCalledTimes(1);
   });
 
-  it("rejects repeated signup for existing Google OAuth / confirmed emails (empty identities[]) with 409 instead of fake success", async () => {
-    delete process.env.RESEND_API_KEY;
-    delete process.env.EMAIL_FROM;
+  it("surfaces Supabase rate-limit errors clearly with 429 instead of silently returning 201", async () => {
+    mockSignUp.mockResolvedValue({
+      data: { user: null, session: null },
+      error: {
+        message: "For security purposes, you can only request this after 58 seconds.",
+        status: 429,
+      },
+    });
 
+    const res = await registerPost(
+      jsonRequest("https://biznexpedia.com/api/auth/register", {
+        fullName: "Ananya Deshmukh",
+        email: "newuser@example.in",
+        password: "Password123",
+        phoneCountryCode: "+91",
+        accountType: "individual",
+      })
+    );
+    expect(res.status).toBe(429);
+  });
+
+  it("rejects repeated signup for existing Google OAuth / confirmed emails (empty identities[]) with 409", async () => {
     mockSignUp.mockResolvedValue({
       data: {
         user: {
@@ -251,14 +248,5 @@ describe("Registration Email OTP Verification & Repeated Signup Handling", () =>
       })
     );
     expect(res2.status).toBe(429);
-
-    // sendRegistrationOtpEmail safely reports not configured when env vars are absent
-    delete process.env.RESEND_API_KEY;
-    const unconfigured = await sendRegistrationOtpEmail({
-      to: "newuser@example.in",
-      fullName: "Ananya",
-      otpCode: "123456",
-    });
-    expect(unconfigured.sent).toBe(false);
   });
 });

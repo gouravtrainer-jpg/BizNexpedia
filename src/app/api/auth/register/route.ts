@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { ensureUserProfile } from "@/lib/auth/ensure-user-profile";
 import { resolveSafeAppOrigin } from "@/lib/auth/oauth";
-import { sendRegistrationOtpEmail } from "@/lib/email/auth-otp";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { registerSchema } from "@/lib/validation/schemas";
 import { isSupabaseConfigured } from "@/lib/utils";
@@ -77,106 +75,20 @@ export async function POST(request: Request) {
     !redirectTo.startsWith("/\\")
       ? redirectTo
       : "/dashboard";
-  const emailCallbackUrl = `${appOrigin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
-  const userMetadata = {
-    full_name: fullName,
-    phone_country_code: phoneCountryCode,
-    phone_number: phoneNumber ?? "",
-    account_type: normalizedAccountType,
-  };
 
   try {
     const supabase = await createClient();
-    const canSendOtpViaResend = Boolean(
-      process.env.RESEND_API_KEY?.trim() &&
-        process.env.EMAIL_FROM?.trim() &&
-        process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-    );
-
-    if (canSendOtpViaResend) {
-      try {
-        const admin = createAdminClient();
-        const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
-          type: "signup",
-          email: normalizedEmail,
-          password,
-          options: {
-            redirectTo: emailCallbackUrl,
-            data: userMetadata,
-          },
-        });
-
-        if (!linkErr && linkData?.user) {
-          await ensureUserProfile(supabase, linkData.user).catch(() => null);
-          const otpCode = linkData.properties?.email_otp?.trim();
-          if (otpCode) {
-            const mailResult = await sendRegistrationOtpEmail({
-              to: normalizedEmail,
-              fullName,
-              otpCode,
-            });
-            if (mailResult.sent) {
-              return NextResponse.json(
-                {
-                  ok: true,
-                  email: normalizedEmail,
-                  requiresEmailOtp: true,
-                  otpDelivery: "resend",
-                  redirectTo: safeNext,
-                },
-                { status: 201 }
-              );
-            }
-          }
-
-          // If Resend failed transiently after user creation, fall back to Supabase resend
-          await supabase.auth
-            .resend({
-              type: "signup",
-              email: normalizedEmail,
-              options: { emailRedirectTo: emailCallbackUrl },
-            })
-            .catch(() => null);
-
-          return NextResponse.json(
-            {
-              ok: true,
-              email: normalizedEmail,
-              requiresEmailOtp: true,
-              otpDelivery: "supabase",
-              redirectTo: safeNext,
-            },
-            { status: 201 }
-          );
-        }
-
-        if (linkErr && !isAlreadyRegisteredMessage(linkErr.message)) {
-          if (isRateLimitError(linkErr.message, linkErr.status)) {
-            return NextResponse.json(
-              { error: "Registration rate limit reached. Please wait a few minutes." },
-              { status: 429 }
-            );
-          }
-          console.error("[POST /api/auth/register] Admin generateLink error:", linkErr.message);
-          return NextResponse.json(
-            { error: "Could not create account. Please verify your details and try again." },
-            { status: 400 }
-          );
-        }
-      } catch (adminErr) {
-        console.warn(
-          "[POST /api/auth/register] Resend OTP path fallback to standard signUp:",
-          adminErr instanceof Error ? adminErr.message : adminErr
-        );
-      }
-    }
-
     const { data: signUpData, error } = await supabase.auth.signUp({
       email: normalizedEmail,
       password,
       options: {
-        emailRedirectTo: emailCallbackUrl,
-        data: userMetadata,
+        emailRedirectTo: `${appOrigin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+        data: {
+          full_name: fullName,
+          phone_country_code: phoneCountryCode,
+          phone_number: phoneNumber ?? "",
+          account_type: normalizedAccountType,
+        },
       },
     });
 
@@ -192,7 +104,10 @@ export async function POST(request: Request) {
       }
       if (isRateLimitError(error.message, error.status)) {
         return NextResponse.json(
-          { error: "Registration rate limit reached. Please wait a few minutes." },
+          {
+            error:
+              "Verification email cooldown or rate limit reached. Please wait 60 seconds and try again.",
+          },
           { status: 429 }
         );
       }
@@ -228,7 +143,6 @@ export async function POST(request: Request) {
         ok: true,
         email: normalizedEmail,
         requiresEmailOtp: !signUpData?.session,
-        otpDelivery: "supabase",
         redirectTo: safeNext,
       },
       { status: 201 }
