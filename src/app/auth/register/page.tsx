@@ -2,10 +2,18 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  MailCheck,
+  RefreshCw,
+} from "lucide-react";
 import { sanitizeAuthRedirectPath } from "@/lib/auth/oauth";
 import { registerFormSchema } from "@/lib/validation/schemas";
 import { PHONE_COUNTRY_CODES } from "@/lib/india/constants";
@@ -23,6 +31,7 @@ import type { z } from "zod";
 type RegisterFormValues = z.infer<typeof registerFormSchema>;
 
 function RegisterFormInner() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const rawRedirect = searchParams.get("redirect") ?? "";
   const safeRedirect = sanitizeAuthRedirectPath(rawRedirect, "");
@@ -31,7 +40,13 @@ function RegisterFormInner() {
     : "/auth/login";
 
   const [serverError, setServerError] = useState<string | null>(null);
-  const [successEmail, setSuccessEmail] = useState<string | null>(null);
+  const [otpTargetEmail, setOtpTargetEmail] = useState<string | null>(null);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [otpStatusMsg, setOtpStatusMsg] = useState<string | null>(null);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [resendingOtp, setResendingOtp] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [oauthPending, setOauthPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -69,6 +84,14 @@ function RegisterFormInner() {
     }
   }, [passwordValue, confirmPasswordValue, trigger]);
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
   async function onSubmit(values: RegisterFormValues) {
     if (oauthPending) return;
     setServerError(null);
@@ -89,9 +112,86 @@ function RegisterFormInner() {
         setServerError(data.error || "Unable to create contributor account.");
         return;
       }
-      setSuccessEmail(values.email);
+
+      if (data.requiresEmailOtp === false) {
+        router.push(data.redirectTo || "/dashboard");
+        router.refresh();
+        return;
+      }
+
+      setOtpTargetEmail((data.email as string) || values.email.trim().toLowerCase());
+      setOtpCode("");
+      setOtpError(null);
+      setOtpStatusMsg(null);
+      setResendCooldown(60);
     } catch {
       setServerError("Unable to connect to authentication service.");
+    }
+  }
+
+  async function handleVerifyOtp(e: React.FormEvent) {
+    e.preventDefault();
+    if (!otpTargetEmail || verifyingOtp) return;
+    setOtpError(null);
+    setOtpStatusMsg(null);
+
+    const cleanedCode = otpCode.replace(/\s+/g, "");
+    if (!/^[0-9]{6,8}$/.test(cleanedCode)) {
+      setOtpError("Enter the 6 to 8 digit verification code sent to your email.");
+      return;
+    }
+
+    setVerifyingOtp(true);
+    try {
+      const res = await fetch("/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: otpTargetEmail,
+          token: cleanedCode,
+          redirectTo: safeRedirect || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setOtpError(data.error || "Invalid or expired verification code.");
+        return;
+      }
+
+      router.push((data.redirectTo as string) || "/dashboard");
+      router.refresh();
+    } catch {
+      setOtpError("Network error verifying your code. Please try again.");
+    } finally {
+      setVerifyingOtp(false);
+    }
+  }
+
+  async function handleResendOtp() {
+    if (!otpTargetEmail || resendingOtp || resendCooldown > 0) return;
+    setOtpError(null);
+    setOtpStatusMsg(null);
+    setResendingOtp(true);
+    try {
+      const res = await fetch("/api/auth/resend-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: otpTargetEmail,
+          redirectTo: safeRedirect || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setOtpError(data.error || "Could not resend verification code.");
+        return;
+      }
+      setOtpStatusMsg(`A new verification code has been sent to ${otpTargetEmail}.`);
+      setResendCooldown(60);
+    } catch {
+      setOtpError("Network error resending verification code.");
+    } finally {
+      setResendingOtp(false);
     }
   }
 
@@ -110,15 +210,100 @@ function RegisterFormInner() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {successEmail ? (
-            <div className="space-y-4 rounded-lg border border-emerald-200 bg-emerald-50 p-5 text-center">
-              <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
-              <div className="space-y-1">
-                <h3 className="font-semibold text-emerald-900">Verify your email address</h3>
-                <p className="text-sm text-emerald-800">
-                  We sent a verification link to <strong>{successEmail}</strong>. Confirm your email to activate your Contributor Portal.
+          {otpTargetEmail ? (
+            <div data-register-otp-step="true" className="space-y-4">
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-center">
+                <MailCheck className="mx-auto h-9 w-9 text-emerald-600" />
+                <h2 className="mt-2 font-semibold text-emerald-900">
+                  Enter Email Verification Code
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-emerald-800">
+                  We sent a verification code (OTP) to <strong>{otpTargetEmail}</strong>.
+                  Enter the code below to verify your email and activate your account.
                 </p>
               </div>
+
+              {otpError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{otpError}</span>
+                </div>
+              )}
+
+              {otpStatusMsg && (
+                <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{otpStatusMsg}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleVerifyOtp} className="space-y-3.5" noValidate>
+                <div className="space-y-1.5">
+                  <Label htmlFor="otpCode">Verification Code (OTP)</Label>
+                  <Input
+                    id="otpCode"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={8}
+                    disabled={verifyingOtp}
+                    placeholder="Enter 6-digit code"
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ""))}
+                    className="text-center font-mono text-lg font-bold tracking-[0.25em]"
+                  />
+                </div>
+
+                <Button
+                  type="submit"
+                  variant="royal"
+                  className="w-full"
+                  disabled={verifyingOtp || otpCode.length < 6}
+                >
+                  {verifyingOtp ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Verifying Code...
+                    </>
+                  ) : (
+                    "Verify & Activate Account"
+                  )}
+                </Button>
+              </form>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs">
+                <button
+                  type="button"
+                  disabled={resendingOtp || resendCooldown > 0}
+                  onClick={handleResendOtp}
+                  className="inline-flex items-center gap-1.5 font-semibold text-royal-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${resendingOtp ? "animate-spin" : ""}`} />
+                  {resendCooldown > 0
+                    ? `Resend Code (${resendCooldown}s)`
+                    : "Resend Code"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpTargetEmail(null);
+                    setOtpError(null);
+                    setOtpStatusMsg(null);
+                  }}
+                  className="font-medium text-slate-600 hover:text-navy-900 hover:underline"
+                >
+                  Change email
+                </button>
+              </div>
+
+              <p className="text-center text-[11px] text-slate-500">
+                Check your Spam or Promotions folder if you do not see the email within 60 seconds.
+              </p>
+
               <Button asChild variant="outline" className="w-full">
                 <Link href={loginHref}>Return to Sign In</Link>
               </Button>
@@ -142,7 +327,9 @@ function RegisterFormInner() {
                     <button
                       type="button"
                       disabled={isBusy}
-                      onClick={() => setValue("accountType", "individual", { shouldValidate: true })}
+                      onClick={() =>
+                        setValue("accountType", "individual", { shouldValidate: true })
+                      }
                       className={`rounded-lg border p-2.5 text-left transition ${
                         selectedAccountType === "individual"
                           ? "border-royal-600 bg-royal-50 text-navy-900"
@@ -155,7 +342,9 @@ function RegisterFormInner() {
                     <button
                       type="button"
                       disabled={isBusy}
-                      onClick={() => setValue("accountType", "business", { shouldValidate: true })}
+                      onClick={() =>
+                        setValue("accountType", "business", { shouldValidate: true })
+                      }
                       className={`rounded-lg border p-2.5 text-left transition ${
                         selectedAccountType === "business"
                           ? "border-royal-600 bg-royal-50 text-navy-900"

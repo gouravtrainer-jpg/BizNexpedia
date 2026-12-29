@@ -34,6 +34,23 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
+export const verifyOtpSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address").max(160),
+  token: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\s+/g, ""))
+    .refine((v) => /^[0-9]{6,8}$/.test(v), {
+      message: "Enter the 6 to 8 digit verification code sent to your email.",
+    }),
+  redirectTo: z.string().trim().max(240).optional(),
+});
+
+export const resendOtpSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address").max(160),
+  redirectTo: z.string().trim().max(240).optional(),
+});
+
 export const forgotPasswordSchema = z.object({
   email: z.string().trim().email("Enter a valid email address"),
 });
