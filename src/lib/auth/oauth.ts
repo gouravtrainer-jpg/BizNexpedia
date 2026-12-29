@@ -150,6 +150,14 @@ export function mapOAuthCallbackErrorKey(params: {
   }
 
   if (
+    combined.includes("code verifier") ||
+    combined.includes("bad_code_verifier") ||
+    combined.includes("code challenge")
+  ) {
+    return "email_verified_sign_in";
+  }
+
+  if (
     combined.includes("expired") ||
     combined.includes("otp_expired") ||
     combined.includes("session_expired") ||
@@ -175,6 +183,8 @@ export function getAuthErrorDisplayMessage(errorKey?: string | null): string | n
       return "Your Google account did not provide a verified email address required for BizNexpedia.";
     case "account_conflict":
       return "An account conflict occurred for this email. Please sign in with your original sign-in method first.";
+    case "email_verified_sign_in":
+      return "Your email verification link was processed, or was opened in a different browser/tab. Please sign in below with your email and password.";
     case "session_expired":
       return "Your sign-in session or authorization code expired. Please try again.";
     case "auth_callback_failed":

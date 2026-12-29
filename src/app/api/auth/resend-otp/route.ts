@@ -1,9 +1,30 @@
 import { NextResponse } from "next/server";
 import { resolveSafeAppOrigin, sanitizeAuthRedirectPath } from "@/lib/auth/oauth";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { resendOtpSchema } from "@/lib/validation/schemas";
 import { isSupabaseConfigured } from "@/lib/utils";
+
+async function isEmailAlreadyConfirmed(email: string): Promise<boolean> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return false;
+  try {
+    const admin = createAdminClient();
+    const listApi = admin.auth?.admin?.listUsers;
+    if (typeof listApi !== "function") return false;
+    const { data, error } = await admin.auth.admin.listUsers({
+      page: 1,
+      perPage: 200,
+    });
+    if (error || !data?.users) return false;
+    const match = data.users.find(
+      (u) => (u.email ?? "").trim().toLowerCase() === email
+    );
+    return Boolean(match?.email_confirmed_at);
+  } catch {
+    return false;
+  }
+}
 
 export async function POST(request: Request) {
   if (!isSupabaseConfigured()) {
@@ -46,6 +67,18 @@ export async function POST(request: Request) {
   const safeNext = sanitizeAuthRedirectPath(redirectTo, "/dashboard");
 
   try {
+    // Prevent false "new code sent" UX when user already verified via link/OAuth
+    if (await isEmailAlreadyConfirmed(normalizedEmail)) {
+      return NextResponse.json(
+        {
+          error:
+            "This email address is already verified. Please sign in with your email and password.",
+          alreadyVerified: true,
+        },
+        { status: 409 }
+      );
+    }
+
     const supabase = await createClient();
     const { error } = await supabase.auth.resend({
       type: "signup",

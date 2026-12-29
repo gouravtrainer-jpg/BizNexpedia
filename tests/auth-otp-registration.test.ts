@@ -7,6 +7,7 @@ const {
   mockResend,
   mockEnsureUserProfile,
   mockAdminFrom,
+  mockListUsers,
 } = vi.hoisted(() => ({
   mockCheckRateLimit: vi.fn(),
   mockSignUp: vi.fn(),
@@ -14,6 +15,7 @@ const {
   mockResend: vi.fn(),
   mockEnsureUserProfile: vi.fn(),
   mockAdminFrom: vi.fn(),
+  mockListUsers: vi.fn(),
 }));
 
 vi.mock("@/lib/security/rate-limit", () => ({
@@ -33,6 +35,11 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
+    auth: {
+      admin: {
+        listUsers: mockListUsers,
+      },
+    },
     from: mockAdminFrom,
   }),
 }));
@@ -67,6 +74,7 @@ describe("Registration Email OTP Verification & Repeated Signup Handling", () =>
 
     mockCheckRateLimit.mockResolvedValue({ allowed: true, remaining: 4, retryAfterSeconds: 60 });
     mockEnsureUserProfile.mockResolvedValue(undefined);
+    mockListUsers.mockResolvedValue({ data: { users: [] }, error: null });
     mockAdminFrom.mockReturnValue({
       select: () => ({
         eq: async () => ({ data: [{ role: "contributor" }], error: null }),
@@ -248,5 +256,24 @@ describe("Registration Email OTP Verification & Repeated Signup Handling", () =>
       })
     );
     expect(res2.status).toBe(429);
+
+    mockListUsers.mockResolvedValueOnce({
+      data: {
+        users: [
+          {
+            id: "u-confirmed-1",
+            email: "vaibhavgadhave08@gmail.com",
+            email_confirmed_at: "2026-12-29T15:54:22Z",
+          },
+        ],
+      },
+      error: null,
+    });
+    const resAlready = await resendOtpPost(
+      jsonRequest("https://biznexpedia.com/api/auth/resend-otp", {
+        email: "vaibhavgadhave08@gmail.com",
+      })
+    );
+    expect(resAlready.status).toBe(409);
   });
 });
