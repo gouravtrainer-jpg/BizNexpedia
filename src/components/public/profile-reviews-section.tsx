@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Award, CheckCircle2, Clock, Loader2, Lock, Star } from "lucide-react";
+import { Award, CheckCircle2, Clock, Loader2, Lock, ShieldCheck, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -98,28 +98,43 @@ export function ProfileReviewsSection({
   }
 
   return (
-    <section id="reviews" className="mt-8 scroll-mt-24">
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2 font-serif text-xl text-navy-900">
-              <Star className="h-5 w-5 text-gold-500" />
-              Verified Member Reviews
-            </CardTitle>
-            <p className="mt-1 text-xs text-slate-500">
-              Paid-plan member ratings &amp; feedback for {profileName}.
-            </p>
+    <section id="reviews" className="scroll-mt-36">
+      <Card className="overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-[0_2px_14px_rgba(16,43,89,0.04)]">
+        <CardHeader className="flex flex-col gap-3 border-b border-slate-100 bg-[#F5F7FB]/65 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/40 bg-[#F2D98B]/25 text-[#845E18]">
+              <Star className="h-4.5 w-4.5 fill-[#D4AF37] text-[#A67C22]" />
+            </div>
+            <div>
+              <CardTitle className="font-serif text-lg font-bold text-[#14243A] sm:text-xl">
+                Verified Member Reviews
+              </CardTitle>
+              <p className="mt-0.5 text-xs text-[#667085]">
+                Paid-plan member ratings &amp; feedback for {profileName}.
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2">
-            <Star className="h-5 w-5 fill-gold-400 text-gold-500" />
-            <span className="text-lg font-bold text-navy-900">{ratingAvg}</span>
-            <span className="text-xs text-slate-500">
+          <div className="flex w-fit items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-xs">
+            <div className="flex items-center gap-0.5">
+              {[1, 2, 3, 4, 5].map((s) => (
+                <Star
+                  key={s}
+                  className={`h-3.5 w-3.5 ${
+                    ratingCount > 0 && s <= Math.round(Number(ratingAvg))
+                      ? "fill-[#D4AF37] text-[#A67C22]"
+                      : "text-slate-200"
+                  }`}
+                />
+              ))}
+            </div>
+            <span className="text-base font-bold text-[#14243A]">{ratingAvg}</span>
+            <span className="text-xs text-[#667085]">
               ({ratingCount} {ratingCount === 1 ? "review" : "reviews"})
             </span>
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-5">
+        <CardContent className="space-y-5 p-5 sm:p-6">
           {(profileCategoryLabel || profileRole || profileLocation || profileOverview) && (
             <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3.5 text-xs text-slate-700">
               <div className="flex flex-wrap items-center gap-2">
@@ -278,30 +293,38 @@ export function ProfileReviewsSection({
           )}
 
           {reviews.length === 0 ? (
-            <p className="text-center text-xs text-slate-500">
-              No published member reviews yet.
-            </p>
+            <div className="rounded-xl border border-dashed border-slate-200 bg-[#F5F7FB]/70 px-4 py-6 text-center">
+              <p className="text-xs font-medium text-[#667085]">
+                No published member reviews yet. Paid-plan members can be the first to leave a verified review.
+              </p>
+            </div>
           ) : (
             <div className="space-y-3">
               {reviews.map((rev) => (
                 <div
                   key={rev.id}
-                  className="rounded-lg border border-slate-200 bg-white p-4"
+                  className="rounded-xl border border-slate-200/90 bg-[#F5F7FB]/50 p-4 transition-colors hover:border-[#D4AF37]/60 hover:bg-white"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1">
-                      {[1, 2, 3, 4, 5].map((s) => (
-                        <Star
-                          key={s}
-                          className={`h-3.5 w-3.5 ${
-                            s <= rev.rating
-                              ? "fill-gold-400 text-gold-500"
-                              : "text-slate-200"
-                          }`}
-                        />
-                      ))}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#102B59]/15 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#102B59]">
+                        <ShieldCheck className="h-3.5 w-3.5 text-[#D4AF37]" />
+                        Verified Paid Member
+                      </span>
+                      <div className="flex items-center gap-0.5">
+                        {[1, 2, 3, 4, 5].map((s) => (
+                          <Star
+                            key={s}
+                            className={`h-3.5 w-3.5 ${
+                              s <= rev.rating
+                                ? "fill-[#D4AF37] text-[#A67C22]"
+                                : "text-slate-200"
+                            }`}
+                          />
+                        ))}
+                      </div>
                     </div>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[11px] font-medium text-[#667085]">
                       {new Date(rev.created_at).toLocaleDateString("en-IN", {
                         day: "numeric",
                         month: "short",
@@ -310,12 +333,12 @@ export function ProfileReviewsSection({
                     </span>
                   </div>
                   {rev.title && (
-                    <p className="mt-1.5 text-sm font-semibold text-navy-900">
+                    <p className="mt-2 text-sm font-semibold text-[#14243A]">
                       {rev.title}
                     </p>
                   )}
                   {rev.body && (
-                    <p className="mt-1 whitespace-pre-line text-sm text-slate-700">
+                    <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-slate-600">
                       {rev.body}
                     </p>
                   )}

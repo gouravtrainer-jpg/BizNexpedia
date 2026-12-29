@@ -299,4 +299,221 @@ describe("Premium Profile Discovery & Directory UI Redesign", () => {
     expect(uploadedHtml).not.toContain('data-default-banner="dark-navy"');
     expect(uploadedHtml).not.toContain("rounded-[9px] bg-[#102B59]");
   });
+
+  it("renders sticky profile section nav, expandable long biography & publications, review metrics, and strict category isolation across BIZ/ORG/INS/DOC", () => {
+    const longOverview = "Senior interventional cardiologist and educator. ".repeat(14);
+    const makeCat = (slug: CategorySlug, name: string, singular: string, prefix: string): Category => ({
+      id: `cat-${slug}`,
+      slug,
+      name,
+      singular_name: singular,
+      description: name,
+      icon: "Building2",
+      id_prefix: prefix,
+      is_paid_required: false,
+      default_plan_amount_paise: 0,
+      validity_days: 365,
+      sort_order: 1,
+      is_active: true,
+    });
+
+    const baseProfile: Profile = {
+      id: "prof-exec-1",
+      biznex_id: "BNP-DOC-2026-001012",
+      slug: "dr-rajesh-kulkarni",
+      owner_user_id: "u1",
+      category_id: "cat-doctor",
+      display_name: "Dr. Rajesh Kulkarni",
+      tagline: "Senior Consultant Cardiologist",
+      overview: longOverview,
+      description: "Extended clinical research and community heart camp initiatives.",
+      primary_industry_or_role: "Cardiology",
+      established_year: 2014,
+      address_line1: "42 MG Road",
+      address_line2: "",
+      city: "Pune",
+      district: "Pune",
+      state: "Maharashtra",
+      pin_code: "411001",
+      country: "India",
+      public_email: "clinic@example.in",
+      public_phone_country_code: "+91",
+      public_phone: "9876543210",
+      website_url: "https://clinic.example.in",
+      social_links: { linkedin: "https://linkedin.com/in/example" },
+      logo_url: "",
+      cover_url: "",
+      editorial_status: "approved",
+      publication_status: "published",
+      payment_status: "not_required",
+      verification_status: "verified",
+      subscription_status: "active",
+      is_featured: true,
+      featured_rank: 1,
+      published_at: "2026-12-20T00:00:00Z",
+      published_by: "admin-1",
+      rejected_reason: null,
+      suspended_reason: null,
+      view_count: 250,
+      contact_click_count: 15,
+      seo_title: "",
+      seo_description: "",
+      deleted_at: null,
+      created_at: "2026-12-20T00:00:00Z",
+      updated_at: "2026-12-20T00:00:00Z",
+    };
+
+    const pubs = Array.from({ length: 5 }, (_, i) => ({
+      name: `Cardiology Monograph ${i + 1}`,
+      link: `https://journal.example.org/paper-${i + 1}`,
+    }));
+
+    const docHtml = renderToStaticMarkup(
+      React.createElement(PublicProfileView, {
+        profile: baseProfile,
+        category: makeCat("doctor", "Doctors", "Doctor / Medical Professional", "DOC"),
+        fieldValues: [
+          {
+            id: "d1",
+            profile_id: baseProfile.id,
+            field_id: "f1",
+            value_text: "MBBS, DM (Cardiology)",
+            value_json: null,
+            field: {
+              id: "f1",
+              category_id: "cat-doctor",
+              field_key: "medical_qualification",
+              label: "Medical Qualification",
+              field_type: "text",
+              placeholder: null,
+              help_text: null,
+              options_json: [],
+              validation_rules: {},
+              is_required: false,
+              is_searchable: true,
+              is_public: true,
+              section_group: "general",
+              sort_order: 1,
+            },
+          },
+          {
+            id: "d2",
+            profile_id: baseProfile.id,
+            field_id: "f2",
+            value_text: null,
+            value_json: pubs,
+            field: {
+              id: "f2",
+              category_id: "cat-doctor",
+              field_key: "books_publications",
+              label: "Books & Publications",
+              field_type: "tags",
+              placeholder: null,
+              help_text: null,
+              options_json: [],
+              validation_rules: {},
+              is_required: false,
+              is_searchable: false,
+              is_public: true,
+              section_group: "general",
+              sort_order: 2,
+            },
+          },
+        ],
+        sections: [],
+        media: [],
+        isPremiumActive: true,
+        canDisplayPremiumContact: true,
+        profileReviews: {
+          isAuthenticated: true,
+          isOwnProfile: false,
+          canSubmitPaidReview: true,
+          initialReviews: [
+            {
+              id: "rev-1",
+              profile_id: baseProfile.id,
+              rating: 5,
+              title: "Clear clinical communication",
+              body: "Very thorough consultation.",
+              status: "approved",
+              created_at: "2026-12-22T00:00:00Z",
+              updated_at: "2026-12-22T00:00:00Z",
+            },
+            {
+              id: "rev-2",
+              profile_id: baseProfile.id,
+              rating: 4,
+              title: "Helpful follow-up",
+              body: "Professional and attentive.",
+              status: "approved",
+              created_at: "2026-12-23T00:00:00Z",
+              updated_at: "2026-12-23T00:00:00Z",
+            },
+          ],
+        },
+      })
+    );
+
+    expect(docHtml).toContain('data-profile-section-nav="sticky"');
+    expect(docHtml).toContain('href="#biography"');
+    expect(docHtml).toContain('href="#qualifications"');
+    expect(docHtml).toContain('href="#publications"');
+    expect(docHtml).toContain('href="#collaboration"');
+    expect(docHtml).toContain('href="#reviews"');
+    expect(docHtml).toContain('href="#contact"');
+    expect(docHtml).toContain("Read Full Biography");
+    expect(docHtml).toContain("Show All 5 Publications");
+    expect(docHtml).toContain("Premium Member");
+    expect(docHtml).toContain("4.5");
+    expect(docHtml).toContain("Verified Paid Member");
+    expect(docHtml).toContain("Clinical Qualifications");
+
+    // Non-doctor categories (Business / Organisation / Institution) never render Clinical Qualifications
+    for (const [slug, name, singular, prefix] of [
+      ["business", "Businesses", "Business", "BIZ"],
+      ["organisation", "Organisations", "Organisation", "ORG"],
+      ["institution", "Institutions", "Institution", "INS"],
+    ] as const) {
+      const entityHtml = renderToStaticMarkup(
+        React.createElement(PublicProfileView, {
+          profile: { ...baseProfile, overview: "Short overview text.", description: "" },
+          category: makeCat(slug, name, singular, prefix),
+          fieldValues: [
+            {
+              id: "e1",
+              profile_id: baseProfile.id,
+              field_id: "ef1",
+              value_text: "Enterprise Advisory",
+              value_json: null,
+              field: {
+                id: "ef1",
+                category_id: `cat-${slug}`,
+                field_key: "primary_services",
+                label: "Primary Services",
+                field_type: "text",
+                placeholder: null,
+                help_text: null,
+                options_json: [],
+                validation_rules: {},
+                is_required: false,
+                is_searchable: true,
+                is_public: true,
+                section_group: "general",
+                sort_order: 1,
+              },
+            },
+          ],
+          sections: [],
+          media: [],
+          isPremiumActive: false,
+          canDisplayPremiumContact: false,
+        })
+      );
+      expect(entityHtml).not.toContain("Clinical Qualifications");
+      expect(entityHtml).not.toContain("Read Full Biography");
+      expect(entityHtml).toContain("Free Member");
+      expect(entityHtml).toContain("Primary Services");
+      expect(entityHtml).not.toContain("clinic@example.in");
+    }
+  });
 });
