@@ -233,6 +233,9 @@ describe("Premium Profile Discovery & Directory UI Redesign", () => {
     expect(html).toContain("Related Doctors");
     expect(html).toContain("Sample doctor Entry");
     expect(html).toContain('data-default-banner="dark-navy"');
+    expect(html).toContain('data-cover-border="gold-all-sides"');
+    expect(html).toContain("border-[3px] border-[#D4AF37]");
+    expect(html).toContain('data-identity-border="gold-all-sides"');
     expect(html).toContain("sm:h-[120px] sm:w-[120px]");
     expect(html).toContain('data-avatar-frame="gold-square"');
     expect(html).not.toContain("hidden-check@example.com");

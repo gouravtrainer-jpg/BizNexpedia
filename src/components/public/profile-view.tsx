@@ -152,25 +152,32 @@ export function PublicProfileView({
       )}
 
       {/* Cover Banner */}
-      <div className="relative z-0 h-[200px] w-full overflow-hidden sm:h-[272px] lg:h-[288px]">
+      <div
+        data-cover-border="gold-all-sides"
+        className="relative z-0 h-[200px] w-full overflow-hidden border-[3px] border-[#D4AF37] sm:h-[272px] lg:h-[288px]"
+      >
         <ProfileCoverBanner
           coverUrl={profile.cover_url}
           displayName={profile.display_name}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[2] ring-1 ring-inset ring-[#F2D98B]/55"
         />
       </div>
 
       <div className="relative z-10 mx-auto -mt-14 max-w-6xl px-4 sm:-mt-16 sm:px-6 lg:px-8">
         {/* Identity Header Card */}
-        <Card className="relative overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-[0_12px_36px_rgba(11,31,58,0.10)]">
-          <div
-            aria-hidden="true"
-            className="h-1.5 w-full"
-            style={{
-              backgroundImage:
-                "linear-gradient(90deg, #A67C22 0%, #D4AF37 50%, #F2D98B 100%)",
-            }}
-          />
-          <CardContent className="p-5 sm:p-8">
+        <div
+          data-identity-border="gold-all-sides"
+          className="rounded-2xl p-[2px] shadow-[0_12px_36px_rgba(11,31,58,0.12)]"
+          style={{
+            backgroundImage:
+              "linear-gradient(135deg, #F2D98B 0%, #D4AF37 50%, #A67C22 100%)",
+          }}
+        >
+          <Card className="relative overflow-hidden rounded-[14px] border-0 bg-white shadow-none">
+            <CardContent className="p-5 sm:p-8">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
               <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
                 <GoldSquareAvatar
@@ -287,7 +294,8 @@ export function PublicProfileView({
               </div>
             </div>
           </CardContent>
-        </Card>
+          </Card>
+        </div>
 
         {/* Main Content Grid — adapts subtly by category context */}
         <div className="mt-8 grid gap-8 lg:grid-cols-3">
