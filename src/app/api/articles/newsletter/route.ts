@@ -11,8 +11,8 @@ const subscribeSchema = z.object({
  * Active ONLY when Resend email delivery (RESEND_API_KEY + EMAIL_FROM) is configured.
  */
 export async function POST(request: Request) {
-  const resendKey = process.env.RESEND_API_KEY;
-  const emailFrom = process.env.EMAIL_FROM;
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const emailFrom = process.env.EMAIL_FROM?.trim();
 
   if (!resendKey || !emailFrom) {
     return NextResponse.json(

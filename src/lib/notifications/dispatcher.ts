@@ -20,8 +20,8 @@ export async function dispatchNotification(input: NotificationInput): Promise<vo
     return;
   }
 
-  const resendKey = process.env.RESEND_API_KEY;
-  const emailFrom = process.env.EMAIL_FROM;
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const emailFrom = process.env.EMAIL_FROM?.trim();
   const emailConfigured = Boolean(resendKey && emailFrom && input.recipientEmail);
 
   let emailStatus: "not_configured" | "sent" | "failed" = "not_configured";

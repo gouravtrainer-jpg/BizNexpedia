@@ -64,9 +64,9 @@ export async function POST(request: Request) {
     console.error("[POST /api/contact] Rate limit check failed:", err);
   }
 
-  const resendKey = process.env.RESEND_API_KEY;
-  const emailFrom = process.env.EMAIL_FROM;
-  const supportTo = process.env.SUPPORT_EMAIL || "hello@biznexpedia.com";
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const emailFrom = process.env.EMAIL_FROM?.trim();
+  const supportTo = (process.env.SUPPORT_EMAIL || "hello@biznexpedia.com").trim();
   const hasServiceRole = Boolean(isSupabaseConfigured() && process.env.SUPABASE_SERVICE_ROLE_KEY);
 
   let emailDelivered = false;
