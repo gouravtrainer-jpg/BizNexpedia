@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Award, CheckCircle2, Clock, Loader2, Lock, ShieldCheck, Star } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, Lock, ShieldCheck, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,7 +20,7 @@ interface ProfileReviewsSectionProps {
   profileOverview?: string;
   isAuthenticated: boolean;
   isOwnProfile: boolean;
-  canSubmitPaidReview: boolean;
+  canSubmitReview?: boolean;
   initialReviews: PublicProfileReview[];
   initialMyReview?: PublicProfileReview | null;
 }
@@ -35,7 +35,7 @@ export function ProfileReviewsSection({
   profileOverview,
   isAuthenticated,
   isOwnProfile,
-  canSubmitPaidReview,
+  canSubmitReview = true,
   initialReviews,
   initialMyReview = null,
 }: ProfileReviewsSectionProps) {
@@ -107,10 +107,10 @@ export function ProfileReviewsSection({
             </div>
             <div>
               <CardTitle className="font-serif text-lg font-bold text-[#14243A] sm:text-xl">
-                Verified Member Reviews
+                Member Reviews
               </CardTitle>
               <p className="mt-0.5 text-xs text-[#667085]">
-                Paid-plan member ratings &amp; feedback for {profileName}.
+                Community ratings &amp; feedback for {profileName}.
               </p>
             </div>
           </div>
@@ -163,7 +163,7 @@ export function ProfileReviewsSection({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
               <span className="inline-flex items-center gap-2">
                 <Lock className="h-4 w-4 text-slate-500" />
-                Sign in with an active Paid Plan account to submit a profile review.
+                Sign in with your BizNexpedia account (Free or Paid) to submit a profile review.
               </span>
               <Link
                 href={loginHref}
@@ -214,18 +214,9 @@ export function ProfileReviewsSection({
                 <p className="text-xs font-medium text-emerald-700">{successMsg}</p>
               )}
             </div>
-          ) : !canSubmitPaidReview ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/60 p-4 text-xs text-amber-950">
-              <span className="inline-flex items-center gap-2">
-                <Award className="h-4 w-4 shrink-0 text-amber-700" />
-                Only active Paid Plan users (Individual Premium or Business Premium) can write profile reviews.
-              </span>
-              <Link
-                href="/pricing"
-                className="font-semibold text-royal-600 hover:underline"
-              >
-                View Paid Plans
-              </Link>
+          ) : !canSubmitReview ? (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+              You are not currently eligible to review this profile.
             </div>
           ) : (
             <form
@@ -238,7 +229,7 @@ export function ProfileReviewsSection({
                     Write a Profile Review
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    Verified Paid Plan benefit
+                    Open to all signed-in Free &amp; Paid members · Moderated before publishing
                   </p>
                 </div>
                 <div className="flex items-center gap-1">
@@ -295,7 +286,7 @@ export function ProfileReviewsSection({
           {reviews.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-200 bg-[#F5F7FB]/70 px-4 py-6 text-center">
               <p className="text-xs font-medium text-[#667085]">
-                No published member reviews yet. Paid-plan members can be the first to leave a verified review.
+                No published member reviews yet. Be the first signed-in member to share your feedback.
               </p>
             </div>
           ) : (
@@ -309,7 +300,7 @@ export function ProfileReviewsSection({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1 rounded-full border border-[#102B59]/15 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#102B59]">
                         <ShieldCheck className="h-3.5 w-3.5 text-[#D4AF37]" />
-                        Verified Paid Member
+                        Verified Member
                       </span>
                       <div className="flex items-center gap-0.5">
                         {[1, 2, 3, 4, 5].map((s) => (

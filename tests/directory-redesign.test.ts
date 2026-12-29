@@ -427,7 +427,7 @@ describe("Premium Profile Discovery & Directory UI Redesign", () => {
         profileReviews: {
           isAuthenticated: true,
           isOwnProfile: false,
-          canSubmitPaidReview: true,
+          canSubmitReview: true,
           initialReviews: [
             {
               id: "rev-1",
@@ -465,7 +465,7 @@ describe("Premium Profile Discovery & Directory UI Redesign", () => {
     expect(docHtml).toContain("Show All 5 Publications");
     expect(docHtml).toContain("Premium Member");
     expect(docHtml).toContain("4.5");
-    expect(docHtml).toContain("Verified Paid Member");
+    expect(docHtml).toContain("Verified Member");
     expect(docHtml).toContain("Clinical Qualifications");
 
     // Non-doctor categories (Business / Organisation / Institution) never render Clinical Qualifications

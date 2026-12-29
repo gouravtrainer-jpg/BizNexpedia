@@ -286,7 +286,7 @@ describe("Paid-Plan Reviews — Article Fix & Profile Review Feature", () => {
     expect(paidRes.status).toBe(200);
   });
 
-  it("allows ONLY Paid Plan users (and not Free users or profile owners) to submit profile reviews, with Admin moderation", async () => {
+  it("allows signed-in Free and Paid Plan users (excluding profile owners) to submit profile reviews, with Admin moderation", async () => {
     // 1. Unauthenticated -> 401
     mockGetCurrentUserContext.mockResolvedValueOnce(null);
     const unauthRes = await profileReviewPost(
@@ -299,7 +299,8 @@ describe("Paid-Plan Reviews — Article Fix & Profile Review Feature", () => {
     );
     expect(unauthRes.status).toBe(401);
 
-    // 2. Free user -> 403
+    // 2. Free user -> 201 pending moderation & HTML stripped
+    const freeInsertedRows: Array<Record<string, unknown>> = [];
     mockGetCurrentUserContext.mockResolvedValueOnce({
       userId: FREE_USER_UUID,
       email: "free@biznexpedia.com",
@@ -308,7 +309,31 @@ describe("Paid-Plan Reviews — Article Fix & Profile Review Feature", () => {
       isSuperAdmin: false,
       isEditorialStaff: false,
     });
-    mockCreateClient.mockResolvedValueOnce({});
+    mockCreateClient.mockResolvedValueOnce({
+      from: (table: string) => {
+        if (table === "reviews") {
+          return {
+            insert: (payload: Record<string, unknown>) => {
+              freeInsertedRows.push(payload);
+              return {
+                select: () => ({
+                  single: async () => ({
+                    data: {
+                      id: REVIEW_UUID,
+                      ...payload,
+                      created_at: "2026-12-27T02:00:00Z",
+                      updated_at: "2026-12-27T02:00:00Z",
+                    },
+                    error: null,
+                  }),
+                }),
+              };
+            },
+          };
+        }
+        return {};
+      },
+    });
     mockCreateAdminClient.mockReturnValueOnce(
       makeAccountDb({ ownerByProfile: { [PROFILE_UUID]: { owner_user_id: OWNER_UUID } } })
     );
@@ -316,11 +341,13 @@ describe("Paid-Plan Reviews — Article Fix & Profile Review Feature", () => {
       new Request(`http://localhost/api/profiles/${PROFILE_UUID}/reviews`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rating: 5, title: "Great", body: "Detailed session" }),
+        body: JSON.stringify({ rating: 5, title: "<b>Great</b>", body: "Detailed session" }),
       }),
       { params: Promise.resolve({ id: PROFILE_UUID }) }
     );
-    expect(freeRes.status).toBe(403);
+    expect(freeRes.status).toBe(201);
+    expect(freeInsertedRows[0]?.status).toBe("pending");
+    expect(freeInsertedRows[0]?.title).toBe("Great");
 
     // 3. Profile owner -> 403
     mockGetCurrentUserContext.mockResolvedValueOnce({
@@ -503,7 +530,7 @@ describe("Paid-Plan Reviews — Article Fix & Profile Review Feature", () => {
     expect(modUpdates[0]?.moderated_by).toBe(ADMIN_UUID);
   });
 
-  it("renders paid-only profile review gate properly for guests, free accounts, and paid accounts, plus ProfileCard Review link", () => {
+  it("allows Free and Paid authenticated members to submit profile reviews while blocking guests and profile owners", () => {
     const cardHtml = renderToStaticMarkup(
       React.createElement(PublicProfileCard, {
         profile: {
@@ -538,7 +565,7 @@ describe("Paid-Plan Reviews — Article Fix & Profile Review Feature", () => {
     expect(cardHtml).toContain("/profiles/demo-profile#reviews");
     expect(cardHtml).toContain("Review");
 
-    const paidHtml = renderToStaticMarkup(
+    const memberHtml = renderToStaticMarkup(
       React.createElement(ProfileReviewsSection, {
         profileId: PROFILE_UUID,
         profileSlug: "demo-profile",
@@ -549,7 +576,7 @@ describe("Paid-Plan Reviews — Article Fix & Profile Review Feature", () => {
         profileOverview: "Helps professionals master communication.",
         isAuthenticated: true,
         isOwnProfile: false,
-        canSubmitPaidReview: true,
+        canSubmitReview: true,
         initialReviews: [
           {
             id: REVIEW_UUID,
@@ -564,25 +591,41 @@ describe("Paid-Plan Reviews — Article Fix & Profile Review Feature", () => {
         ],
       })
     );
-    expect(paidHtml).toContain("About Demo Trainer");
-    expect(paidHtml).toContain("Helps professionals master communication.");
-    expect(paidHtml).toContain("Write a Profile Review");
-    expect(paidHtml).toContain("Submit Profile Review");
-    expect(paidHtml).toContain("Outstanding mentor");
+    expect(memberHtml).toContain("About Demo Trainer");
+    expect(memberHtml).toContain("Helps professionals master communication.");
+    expect(memberHtml).toContain("Write a Profile Review");
+    expect(memberHtml).toContain("Open to all signed-in Free");
+    expect(memberHtml).toContain("Submit Profile Review");
+    expect(memberHtml).toContain("Outstanding mentor");
+    expect(memberHtml).toContain("Verified Member");
+    expect(memberHtml).not.toContain("Only active Paid Plan users");
 
-    const freeHtml = renderToStaticMarkup(
+    const ownerHtml = renderToStaticMarkup(
       React.createElement(ProfileReviewsSection, {
         profileId: PROFILE_UUID,
         profileSlug: "demo-profile",
         profileName: "Demo Trainer",
         isAuthenticated: true,
-        isOwnProfile: false,
-        canSubmitPaidReview: false,
+        isOwnProfile: true,
+        canSubmitReview: false,
         initialReviews: [],
       })
     );
-    expect(freeHtml).toContain("Only active Paid Plan users");
-    expect(freeHtml).toContain("View Paid Plans");
-    expect(freeHtml).not.toContain("Submit Profile Review");
+    expect(ownerHtml).toContain("Profile owners cannot review their own profile");
+    expect(ownerHtml).not.toContain("Submit Profile Review");
+
+    const guestHtml = renderToStaticMarkup(
+      React.createElement(ProfileReviewsSection, {
+        profileId: PROFILE_UUID,
+        profileSlug: "demo-profile",
+        profileName: "Demo Trainer",
+        isAuthenticated: false,
+        isOwnProfile: false,
+        canSubmitReview: false,
+        initialReviews: [],
+      })
+    );
+    expect(guestHtml).toContain("Sign In to Review");
+    expect(guestHtml).not.toContain("Only active Paid Plan users");
   });
 });

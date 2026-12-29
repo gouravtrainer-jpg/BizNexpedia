@@ -39,7 +39,7 @@ export default async function AdminProfileReviewsPage() {
           Profile Reviews Moderation
         </h1>
         <p className="text-sm text-slate-600">
-          Moderate paid-plan member reviews submitted on published encyclopedia profiles.
+          Moderate member reviews submitted on published encyclopedia profiles.
         </p>
       </div>
 

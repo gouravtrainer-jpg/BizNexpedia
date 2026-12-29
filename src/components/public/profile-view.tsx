@@ -80,7 +80,7 @@ interface PublicProfileViewProps {
   profileReviews?: {
     isAuthenticated: boolean;
     isOwnProfile: boolean;
-    canSubmitPaidReview: boolean;
+    canSubmitReview: boolean;
     initialReviews: PublicProfileReview[];
     initialMyReview?: PublicProfileReview | null;
   };
@@ -1854,7 +1854,7 @@ export function PublicProfileView({
                 profileOverview={profile.overview || profile.description}
                 isAuthenticated={profileReviews.isAuthenticated}
                 isOwnProfile={profileReviews.isOwnProfile}
-                canSubmitPaidReview={profileReviews.canSubmitPaidReview}
+                canSubmitReview={profileReviews.canSubmitReview}
                 initialReviews={profileReviews.initialReviews}
                 initialMyReview={profileReviews.initialMyReview}
               />

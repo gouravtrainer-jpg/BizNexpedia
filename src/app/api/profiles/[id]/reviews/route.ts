@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUserContext } from "@/lib/auth/rbac";
-import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitlements";
 import { articleRatingReviewSchema } from "@/lib/validation/article-schemas";
 import { stripHtmlToPlainText } from "@/lib/articles/sanitize";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
@@ -89,7 +88,7 @@ export async function POST(
   const ctx = await getCurrentUserContext();
   if (!ctx) {
     return NextResponse.json(
-      { error: "Please sign in with a Paid Plan account to submit a profile review." },
+      { error: "Please sign in to submit a profile review." },
       { status: 401 }
     );
   }
@@ -163,22 +162,6 @@ export async function POST(
     );
   }
 
-  const reviewerEnt = await getUserAccountEntitlement(ctx.userId, {
-    client: admin,
-    isEditorialStaff: ctx.isEditorialStaff,
-    isAdmin: ctx.isAdmin,
-  });
-
-  if (!reviewerEnt.isPremiumActive) {
-    return NextResponse.json(
-      {
-        error:
-          "Only Paid Plan members (Individual Premium or Business Premium) can submit profile reviews.",
-      },
-      { status: 403 }
-    );
-  }
-
   const { data: existingReview } = await admin
     .from("reviews")
     .select("id")
@@ -223,8 +206,8 @@ export async function POST(
       userId: targetProfile.owner_user_id,
       profileId: id,
       type: "profile_review_pending",
-      title: "New Paid-Member Review Submitted",
-      message: `A paid member submitted a ${parsed.data.rating}-star review for "${targetProfile.display_name}". It is pending admin moderation.`,
+      title: "New Profile Review Submitted",
+      message: `A signed-in member submitted a ${parsed.data.rating}-star review for "${targetProfile.display_name}". It is pending admin moderation.`,
       actionUrl: `/profiles/${targetProfile.slug}#reviews`,
     });
   } catch {

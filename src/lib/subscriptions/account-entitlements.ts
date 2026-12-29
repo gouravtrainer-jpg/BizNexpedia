@@ -627,9 +627,9 @@ export async function getViewerProfileReviewEligibility(params: {
   userId?: string | null;
   isEditorialStaff?: boolean;
   isAdmin?: boolean;
-}): Promise<{ isOwnProfile: boolean; canSubmitPaidReview: boolean }> {
+}): Promise<{ isOwnProfile: boolean; canSubmitReview: boolean }> {
   if (!params.userId || !isSupabaseConfigured()) {
-    return { isOwnProfile: false, canSubmitPaidReview: false };
+    return { isOwnProfile: false, canSubmitReview: false };
   }
 
   let db: SupabaseClient;
@@ -640,27 +640,22 @@ export async function getViewerProfileReviewEligibility(params: {
   }
 
   try {
-    const [{ data: ownerRow }, viewerEnt] = await Promise.all([
-      db
-        .from("profiles")
-        .select("owner_user_id")
-        .eq("id", params.profileId)
-        .maybeSingle(),
-      getUserAccountEntitlement(params.userId, {
-        client: db,
-        isEditorialStaff: params.isEditorialStaff,
-        isAdmin: params.isAdmin,
-      }),
-    ]);
+    const { data: ownerRow } = await db
+      .from("profiles")
+      .select("owner_user_id")
+      .eq("id", params.profileId)
+      .maybeSingle();
+
+    const isOwnProfile = Boolean(
+      (ownerRow as { owner_user_id?: string } | null)?.owner_user_id === params.userId
+    );
 
     return {
-      isOwnProfile: Boolean(
-        (ownerRow as { owner_user_id?: string } | null)?.owner_user_id === params.userId
-      ),
-      canSubmitPaidReview: Boolean(viewerEnt.isPremiumActive),
+      isOwnProfile,
+      canSubmitReview: !isOwnProfile,
     };
   } catch {
-    return { isOwnProfile: false, canSubmitPaidReview: false };
+    return { isOwnProfile: false, canSubmitReview: false };
   }
 }
 

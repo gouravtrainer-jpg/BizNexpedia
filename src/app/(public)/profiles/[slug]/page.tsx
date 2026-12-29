@@ -154,7 +154,7 @@ export default async function PublicProfileDetailPage({
   const ssrSupabase = await createClient();
 
   let isOwnProfile = false;
-  let canSubmitPaidReview = false;
+  let canSubmitReview = false;
   let initialReviews: PublicProfileReview[] = [];
   let initialMyReview: PublicProfileReview | null = null;
 
@@ -191,7 +191,7 @@ export default async function PublicProfileDetailPage({
         isAdmin: ctx.isAdmin,
       });
       isOwnProfile = eligibility.isOwnProfile;
-      canSubmitPaidReview = eligibility.canSubmitPaidReview;
+      canSubmitReview = eligibility.canSubmitReview;
     }
   } catch {
     initialReviews = [];
@@ -260,7 +260,7 @@ export default async function PublicProfileDetailPage({
         profileReviews={{
           isAuthenticated: Boolean(ctx),
           isOwnProfile,
-          canSubmitPaidReview,
+          canSubmitReview,
           initialReviews,
           initialMyReview,
         }}
