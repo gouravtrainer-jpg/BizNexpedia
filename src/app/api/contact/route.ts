@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getEmailSenderConfig, sendTransactionalEmail } from "@/lib/email/resend";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { logAuditEvent } from "@/lib/security/audit";
@@ -64,46 +65,30 @@ export async function POST(request: Request) {
     console.error("[POST /api/contact] Rate limit check failed:", err);
   }
 
-  const resendKey = process.env.RESEND_API_KEY?.trim();
-  const emailFrom = process.env.EMAIL_FROM?.trim();
+  const emailSender = getEmailSenderConfig();
   const supportTo = (process.env.SUPPORT_EMAIL || "hello@biznexpedia.com").trim();
   const hasServiceRole = Boolean(isSupabaseConfigured() && process.env.SUPABASE_SERVICE_ROLE_KEY);
 
   let emailDelivered = false;
   let adminNotified = false;
 
-  if (resendKey && emailFrom && supportTo) {
-    try {
-      const resp = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: emailFrom,
-          to: [supportTo],
-          reply_to: parsed.data.email,
-          subject: `[BizNexpedia Support · ${parsed.data.topic}] ${parsed.data.subject}`,
-          text: [
-            `Name: ${parsed.data.name}`,
-            `Email: ${parsed.data.email}`,
-            `Topic: ${parsed.data.topic}`,
-            parsed.data.biznexId ? `BizNexpedia ID: ${parsed.data.biznexId}` : null,
-            "",
-            parsed.data.message,
-          ]
-            .filter((line) => line !== null)
-            .join("\n"),
-        }),
-      });
-      emailDelivered = resp.ok;
-      if (!resp.ok) {
-        console.error("[POST /api/contact] Resend API returned non-OK:", resp.status);
-      }
-    } catch (err) {
-      console.error("[POST /api/contact] Resend send error:", err);
-    }
+  if (emailSender.configured && supportTo) {
+    const emailResult = await sendTransactionalEmail({
+      to: supportTo,
+      replyTo: parsed.data.email,
+      subject: `[BizNexpedia Support · ${parsed.data.topic}] ${parsed.data.subject}`,
+      text: [
+        `Name: ${parsed.data.name}`,
+        `Email: ${parsed.data.email}`,
+        `Topic: ${parsed.data.topic}`,
+        parsed.data.biznexId ? `BizNexpedia ID: ${parsed.data.biznexId}` : null,
+        "",
+        parsed.data.message,
+      ]
+        .filter((line) => line !== null)
+        .join("\n"),
+    });
+    emailDelivered = emailResult.sent;
   }
 
   if (hasServiceRole) {
@@ -129,7 +114,11 @@ export async function POST(request: Request) {
             }: ${parsed.data.message.slice(0, 260)}`,
             action_url: "/admin/notifications",
             is_read: false,
-            email_status: emailDelivered ? "sent" : "not_configured",
+            email_status: emailDelivered
+              ? "sent"
+              : emailSender.configured
+              ? "failed"
+              : "not_configured",
           }))
         );
         adminNotified = true;

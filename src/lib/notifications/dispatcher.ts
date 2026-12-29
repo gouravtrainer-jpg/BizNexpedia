@@ -1,3 +1,4 @@
+import { getEmailSenderConfig, sendTransactionalEmail } from "@/lib/email/resend";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/utils";
 
@@ -13,42 +14,71 @@ interface NotificationInput {
 
 /**
  * Records an in-app notification in PostgreSQL.
- * Dispatches transactional email ONLY when RESEND_API_KEY is explicitly configured.
+ * Dispatches transactional email ONLY when RESEND_API_KEY and EMAIL_FROM are explicitly configured.
  */
 export async function dispatchNotification(input: NotificationInput): Promise<void> {
   if (!isSupabaseConfigured() || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return;
   }
 
-  const resendKey = process.env.RESEND_API_KEY?.trim();
-  const emailFrom = process.env.EMAIL_FROM?.trim();
-  const emailConfigured = Boolean(resendKey && emailFrom && input.recipientEmail);
+  let admin: ReturnType<typeof createAdminClient> | null = null;
+  try {
+    admin = createAdminClient();
+  } catch (err) {
+    console.error("[notifications] Admin client unavailable:", err instanceof Error ? err.message : err);
+    return;
+  }
 
-  let emailStatus: "not_configured" | "sent" | "failed" = "not_configured";
+  const senderConfig = getEmailSenderConfig();
+  let recipientEmail = input.recipientEmail?.trim() || "";
 
-  if (emailConfigured) {
+  if (senderConfig.configured && !recipientEmail) {
     try {
-      const resp = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: emailFrom,
-          to: [input.recipientEmail],
-          subject: `[BizNexpedia] ${input.title}`,
-          text: `${input.title}\n\n${input.message}`,
-        }),
-      });
-      emailStatus = resp.ok ? "sent" : "failed";
+      const profileQuery = admin.from("user_profiles") as unknown as {
+        select?: (cols: string) => {
+          eq: (col: string, val: string) => {
+            maybeSingle: () => PromiseLike<{ data?: { email?: string | null } | null }>;
+          };
+        };
+      };
+      if (typeof profileQuery?.select === "function") {
+        const { data: userProfile } = await profileQuery
+          .select("email")
+          .eq("id", input.userId)
+          .maybeSingle();
+        recipientEmail = userProfile?.email?.trim() || "";
+      }
     } catch {
-      emailStatus = "failed";
+      recipientEmail = "";
     }
   }
 
+  let emailStatus: "not_configured" | "sent" | "failed" = "not_configured";
+
+  if (senderConfig.configured && recipientEmail) {
+    const baseAppUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://biznexpedia.com")
+      .trim()
+      .replace(/\/+$/, "");
+    const absoluteActionUrl =
+      input.actionUrl && input.actionUrl.startsWith("/")
+        ? `${baseAppUrl}${input.actionUrl}`
+        : input.actionUrl;
+    const textBody = [
+      input.title,
+      "",
+      input.message,
+      ...(absoluteActionUrl ? ["", `View details: ${absoluteActionUrl}`] : []),
+    ].join("\n");
+
+    const emailResult = await sendTransactionalEmail({
+      to: recipientEmail,
+      subject: `[BizNexpedia] ${input.title}`,
+      text: textBody,
+    });
+    emailStatus = emailResult.sent ? "sent" : "failed";
+  }
+
   try {
-    const admin = createAdminClient();
     await admin.from("notifications").insert({
       user_id: input.userId,
       profile_id: input.profileId ?? null,

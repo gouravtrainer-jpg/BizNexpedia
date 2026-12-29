@@ -125,7 +125,7 @@ export default async function ContributorBillingPage({
   const activeAccountSub = articleSubscriptions.find(
     (s) => s.status === "active" || s.status === "expiring"
   );
-  const supportEmail = process.env.SUPPORT_EMAIL || process.env.EMAIL_FROM || "hello@biznexpedia.com";
+  const supportEmail = process.env.SUPPORT_EMAIL || "hello@biznexpedia.com";
 
   return (
     <div className="space-y-8">

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getEmailSenderConfig, sendTransactionalEmail } from "@/lib/email/resend";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 
 const subscribeSchema = z.object({
@@ -11,10 +12,7 @@ const subscribeSchema = z.object({
  * Active ONLY when Resend email delivery (RESEND_API_KEY + EMAIL_FROM) is configured.
  */
 export async function POST(request: Request) {
-  const resendKey = process.env.RESEND_API_KEY?.trim();
-  const emailFrom = process.env.EMAIL_FROM?.trim();
-
-  if (!resendKey || !emailFrom) {
+  if (!getEmailSenderConfig().configured) {
     return NextResponse.json(
       { error: "Newsletter email delivery is not configured yet." },
       { status: 503 }
@@ -35,33 +33,18 @@ export async function POST(request: Request) {
     );
   }
 
-  try {
-    const resp = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: emailFrom,
-        to: [parsed.data.email.toLowerCase()],
-        subject: "Welcome to BizNexpedia Knowledge Digest",
-        text: "Thank you for subscribing to BizNexpedia's editorial knowledge digest.",
-      }),
-    });
+  const result = await sendTransactionalEmail({
+    to: parsed.data.email.toLowerCase(),
+    subject: "Welcome to BizNexpedia Knowledge Digest",
+    text: "Thank you for subscribing to BizNexpedia's editorial knowledge digest.",
+  });
 
-    if (!resp.ok) {
-      return NextResponse.json(
-        { error: "Unable to confirm newsletter subscription right now." },
-        { status: 502 }
-      );
-    }
-
-    return NextResponse.json({ ok: true });
-  } catch {
+  if (!result.sent) {
     return NextResponse.json(
-      { error: "Failed to contact newsletter email provider." },
+      { error: "Unable to confirm newsletter subscription right now." },
       { status: 502 }
     );
   }
+
+  return NextResponse.json({ ok: true });
 }

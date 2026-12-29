@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { resolveSafeAppOrigin } from "@/lib/auth/oauth";
+import { getEmailSenderConfig, sendAuthOtpEmail } from "@/lib/email/resend";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { forgotPasswordSchema } from "@/lib/validation/schemas";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
@@ -59,11 +61,66 @@ export async function POST(request: Request) {
   }
 
   const appOrigin = resolveSafeAppOrigin(request);
+  const resetRedirectTo = `${appOrigin}/auth/callback?next=/auth/reset-password`;
 
   try {
+    if (getEmailSenderConfig().configured && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      try {
+        const admin = createAdminClient();
+        if (typeof admin.auth?.admin?.generateLink === "function") {
+          const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
+            type: "recovery",
+            email,
+            options: {
+              redirectTo: resetRedirectTo,
+            },
+          });
+
+          if (!linkError && linkData?.properties?.email_otp) {
+            const mailResult = await sendAuthOtpEmail({
+              to: email,
+              fullName:
+                typeof linkData.user?.user_metadata?.full_name === "string"
+                  ? linkData.user.user_metadata.full_name
+                  : undefined,
+              otpCode: linkData.properties.email_otp,
+              purpose: "recovery",
+            });
+            if (mailResult.sent) {
+              return NextResponse.json({ ok: true, email, deliveryChannel: "resend" });
+            }
+          } else if (linkError) {
+            const errMeta = linkError as { status?: number; code?: string; message: string };
+            if (isRateLimitError(errMeta.message, errMeta.status, errMeta.code)) {
+              return NextResponse.json(
+                {
+                  error:
+                    "Email delivery limit reached. Please wait before requesting another password reset email (or configure Custom SMTP in Supabase Authentication settings).",
+                },
+                { status: 429 }
+              );
+            }
+            const lowerMsg = errMeta.message.toLowerCase();
+            if (
+              lowerMsg.includes("not found") ||
+              lowerMsg.includes("unable to find") ||
+              lowerMsg.includes("no user")
+            ) {
+              return NextResponse.json({ ok: true, email });
+            }
+          }
+        }
+      } catch (resendErr) {
+        console.error(
+          "[POST /api/auth/forgot-password] Resend OTP delivery failed, falling back to Supabase Auth:",
+          resendErr
+        );
+      }
+    }
+
     const supabase = await createClient();
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${appOrigin}/auth/callback?next=/auth/reset-password`,
+      redirectTo: resetRedirectTo,
     });
 
     if (error) {

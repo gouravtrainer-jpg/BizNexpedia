@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { ensureUserProfile } from "@/lib/auth/ensure-user-profile";
 import { resolveSafeAppOrigin } from "@/lib/auth/oauth";
+import { getEmailSenderConfig, sendAuthOtpEmail } from "@/lib/email/resend";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { registerSchema } from "@/lib/validation/schemas";
 import { isSupabaseConfigured } from "@/lib/utils";
@@ -77,18 +79,110 @@ export async function POST(request: Request) {
       : "/dashboard";
 
   try {
+    const emailRedirectTo = `${appOrigin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
+    const userMetadata = {
+      full_name: fullName,
+      phone_country_code: phoneCountryCode,
+      phone_number: phoneNumber ?? "",
+      account_type: normalizedAccountType,
+    };
+
+    const senderConfig = getEmailSenderConfig();
+    let createdNewUserIdForRollback: string | null = null;
+
+    if (senderConfig.configured && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      try {
+        const admin = createAdminClient();
+        if (typeof admin.auth?.admin?.generateLink === "function") {
+          let alreadyConfirmed = false;
+          if (typeof admin.auth?.admin?.listUsers === "function") {
+            const { data: listed } = await admin.auth.admin.listUsers({
+              page: 1,
+              perPage: 200,
+            });
+            const match = listed?.users?.find(
+              (u) => (u.email ?? "").trim().toLowerCase() === normalizedEmail
+            );
+            if (match?.email_confirmed_at) {
+              alreadyConfirmed = true;
+            }
+          }
+
+          if (alreadyConfirmed) {
+            return NextResponse.json(
+              {
+                error:
+                  "An account with this email is already registered (for example via Google Sign-In or password). Please sign in or reset your password.",
+              },
+              { status: 409 }
+            );
+          }
+
+          const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
+            type: "signup",
+            email: normalizedEmail,
+            password,
+            options: {
+              redirectTo: emailRedirectTo,
+              data: userMetadata,
+            },
+          });
+
+          if (!linkError && linkData?.user && linkData.properties?.email_otp) {
+            createdNewUserIdForRollback = linkData.user.id;
+            const mailResult = await sendAuthOtpEmail({
+              to: normalizedEmail,
+              fullName,
+              otpCode: linkData.properties.email_otp,
+              purpose: "signup",
+            });
+
+            if (mailResult.sent) {
+              const supabase = await createClient();
+              await ensureUserProfile(supabase, linkData.user).catch(() => null);
+              return NextResponse.json(
+                {
+                  ok: true,
+                  email: normalizedEmail,
+                  requiresEmailOtp: true,
+                  deliveryChannel: "resend",
+                  redirectTo: safeNext,
+                },
+                { status: 201 }
+              );
+            }
+
+            if (typeof admin.auth?.admin?.deleteUser === "function") {
+              await admin.auth.admin.deleteUser(linkData.user.id).catch(() => null);
+              createdNewUserIdForRollback = null;
+            }
+          }
+        }
+      } catch (resendErr) {
+        console.error(
+          "[POST /api/auth/register] Resend OTP delivery failed, falling back to Supabase Auth:",
+          resendErr
+        );
+        if (createdNewUserIdForRollback) {
+          try {
+            const admin = createAdminClient();
+            if (typeof admin.auth?.admin?.deleteUser === "function") {
+              await admin.auth.admin.deleteUser(createdNewUserIdForRollback).catch(() => null);
+            }
+          } catch {
+            // Ignore cleanup failure
+          }
+        }
+      }
+    }
+
     const supabase = await createClient();
     const { data: signUpData, error } = await supabase.auth.signUp({
       email: normalizedEmail,
       password,
       options: {
-        emailRedirectTo: `${appOrigin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
-        data: {
-          full_name: fullName,
-          phone_country_code: phoneCountryCode,
-          phone_number: phoneNumber ?? "",
-          account_type: normalizedAccountType,
-        },
+        emailRedirectTo,
+        data: userMetadata,
       },
     });
 

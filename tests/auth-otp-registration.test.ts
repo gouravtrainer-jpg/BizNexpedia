@@ -76,6 +76,8 @@ describe("Registration Email OTP Verification & Repeated Signup Handling", () =>
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
     process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-key";
     process.env.NEXT_PUBLIC_APP_URL = "https://biznexpedia.com";
+    delete process.env.RESEND_API_KEY;
+    delete process.env.EMAIL_FROM;
 
     mockCheckRateLimit.mockResolvedValue({ allowed: true, remaining: 4, retryAfterSeconds: 60 });
     mockEnsureUserProfile.mockResolvedValue(undefined);

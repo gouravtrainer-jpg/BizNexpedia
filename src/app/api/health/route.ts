@@ -5,13 +5,15 @@ import {
   hasRazorpayWebhookSecret,
   isRazorpayConfigured,
 } from "@/lib/razorpay/client";
+import { getEmailSenderConfig } from "@/lib/email/resend";
 import { isSupabaseConfigured } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const databaseConfigured = isSupabaseConfigured();
-  const emailConfigured = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+  const emailSender = getEmailSenderConfig();
+  const emailConfigured = emailSender.configured;
   const cronConfigured = Boolean(
     process.env.CRON_SECRET && process.env.CRON_SECRET.length >= 16
   );
@@ -52,6 +54,11 @@ export async function GET() {
       databaseConfigured,
       databaseReachable,
       emailConfigured,
+      emailSenderWarning: emailSender.isFreeMailDomain
+        ? "free_mail_domain_unverified"
+        : emailSender.isSandboxSender
+        ? "sandbox_sender_only"
+        : null,
       cronConfigured,
       rateLimitBackend:
         process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
