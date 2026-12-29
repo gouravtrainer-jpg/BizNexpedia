@@ -5,6 +5,17 @@ import { forgotPasswordSchema } from "@/lib/validation/schemas";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { isSupabaseConfigured } from "@/lib/utils";
 
+function isRateLimitError(msg: string, status?: number, code?: string): boolean {
+  const lower = `${msg} ${code ?? ""}`.toLowerCase();
+  return (
+    status === 429 ||
+    lower.includes("rate limit") ||
+    lower.includes("over_email_send_rate_limit") ||
+    lower.includes("only request this after") ||
+    lower.includes("security purposes")
+  );
+}
+
 export async function POST(request: Request) {
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
@@ -56,11 +67,22 @@ export async function POST(request: Request) {
     });
 
     if (error) {
-      console.error("[POST /api/auth/forgot-password] Reset email error:", error.message);
+      const errMeta = error as { status?: number; code?: string; message: string };
+      console.error("[POST /api/auth/forgot-password] Reset email error:", errMeta.message);
+
+      if (isRateLimitError(errMeta.message, errMeta.status, errMeta.code)) {
+        return NextResponse.json(
+          {
+            error:
+              "Email delivery limit reached. Please wait before requesting another password reset email (or configure Custom SMTP in Supabase Authentication settings).",
+          },
+          { status: 429 }
+        );
+      }
     }
 
-    // Always return success response on valid input to prevent email enumeration
-    return NextResponse.json({ ok: true });
+    // Preserve anti-enumeration on non-rate-limit outcomes while never faking success on 429
+    return NextResponse.json({ ok: true, email });
   } catch (err) {
     console.error("[POST /api/auth/forgot-password] Unhandled exception:", err);
     return NextResponse.json(

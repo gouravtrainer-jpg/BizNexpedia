@@ -43,6 +43,7 @@ export const verifyOtpSchema = z.object({
     .refine((v) => /^[0-9]{6,8}$/.test(v), {
       message: "Enter the 6 to 8 digit verification code sent to your email.",
     }),
+  type: z.enum(["signup", "recovery"]).default("signup"),
   redirectTo: z.string().trim().max(240).optional(),
 });
 

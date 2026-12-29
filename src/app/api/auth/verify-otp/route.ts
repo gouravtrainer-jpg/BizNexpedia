@@ -73,7 +73,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { email, token, redirectTo } = parsed.data;
+  const { email, token, type, redirectTo } = parsed.data;
   const normalizedEmail = email.toLowerCase();
 
   try {
@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     const { data, error } = await supabase.auth.verifyOtp({
       email: normalizedEmail,
       token,
-      type: "signup",
+      type,
     });
 
     if (error) {
@@ -103,6 +103,12 @@ export async function POST(request: Request) {
 
     if (data?.user) {
       await ensureUserProfile(supabase, data.user).catch(() => null);
+      if (type === "recovery") {
+        return NextResponse.json(
+          { ok: true, redirectTo: "/auth/reset-password" },
+          { status: 200 }
+        );
+      }
       const roles = await fetchRolesForVerifiedUser(data.user.id, supabase);
       const finalDestination = resolvePostAuthRedirectPath({
         requestedNext: redirectTo ?? "/dashboard",
@@ -111,7 +117,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, redirectTo: finalDestination }, { status: 200 });
     }
 
-    return NextResponse.json({ ok: true, redirectTo: "/dashboard" }, { status: 200 });
+    return NextResponse.json(
+      { ok: true, redirectTo: type === "recovery" ? "/auth/reset-password" : "/dashboard" },
+      { status: 200 }
+    );
   } catch (err) {
     console.error("[POST /api/auth/verify-otp] Unhandled exception:", err);
     return NextResponse.json(

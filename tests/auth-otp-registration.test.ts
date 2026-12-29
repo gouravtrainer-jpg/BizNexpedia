@@ -5,6 +5,7 @@ const {
   mockSignUp,
   mockVerifyOtp,
   mockResend,
+  mockResetPasswordForEmail,
   mockEnsureUserProfile,
   mockAdminFrom,
   mockListUsers,
@@ -13,6 +14,7 @@ const {
   mockSignUp: vi.fn(),
   mockVerifyOtp: vi.fn(),
   mockResend: vi.fn(),
+  mockResetPasswordForEmail: vi.fn(),
   mockEnsureUserProfile: vi.fn(),
   mockAdminFrom: vi.fn(),
   mockListUsers: vi.fn(),
@@ -29,6 +31,7 @@ vi.mock("@/lib/supabase/server", () => ({
       signUp: mockSignUp,
       verifyOtp: mockVerifyOtp,
       resend: mockResend,
+      resetPasswordForEmail: mockResetPasswordForEmail,
     },
   }),
 }));
@@ -48,6 +51,7 @@ vi.mock("@/lib/auth/ensure-user-profile", () => ({
   ensureUserProfile: mockEnsureUserProfile,
 }));
 
+import { POST as forgotPost } from "@/app/api/auth/forgot-password/route";
 import { POST as registerPost } from "@/app/api/auth/register/route";
 import { POST as resendOtpPost } from "@/app/api/auth/resend-otp/route";
 import { POST as verifyOtpPost } from "@/app/api/auth/verify-otp/route";
@@ -291,5 +295,55 @@ describe("Registration Email OTP Verification & Repeated Signup Handling", () =>
 
     // Genuine pure Google OAuth cancellation still maps to google_cancelled
     expect(mapOAuthCallbackErrorKey({ error: "access_denied" })).toBe("google_cancelled");
+  });
+
+  it("surfaces Supabase 429 email rate limit on forgot-password and supports recovery OTP verification to /auth/reset-password", async () => {
+    mockResetPasswordForEmail.mockResolvedValueOnce({
+      error: {
+        message: "429: email rate limit exceeded",
+        code: "over_email_send_rate_limit",
+        status: 429,
+      },
+    });
+    const rlRes = await forgotPost(
+      jsonRequest("https://biznexpedia.com/api/auth/forgot-password", {
+        email: "vaibhavgadhave726@gmail.com",
+      })
+    );
+    expect(rlRes.status).toBe(429);
+
+    mockResetPasswordForEmail.mockResolvedValueOnce({ error: null });
+    const okForgot = await forgotPost(
+      jsonRequest("https://biznexpedia.com/api/auth/forgot-password", {
+        email: "VaibhavGadhave726@gmail.com",
+      })
+    );
+    expect(okForgot.status).toBe(200);
+    expect(await okForgot.json()).toEqual({
+      ok: true,
+      email: "vaibhavgadhave726@gmail.com",
+    });
+
+    mockVerifyOtp.mockResolvedValueOnce({
+      data: { user: { id: "u-rec-1", email: "vaibhavgadhave726@gmail.com" }, session: {} },
+      error: null,
+    });
+    const recRes = await verifyOtpPost(
+      jsonRequest("https://biznexpedia.com/api/auth/verify-otp", {
+        email: "vaibhavgadhave726@gmail.com",
+        token: "654321",
+        type: "recovery",
+      })
+    );
+    expect(recRes.status).toBe(200);
+    expect(await recRes.json()).toEqual({
+      ok: true,
+      redirectTo: "/auth/reset-password",
+    });
+    expect(mockVerifyOtp).toHaveBeenCalledWith({
+      email: "vaibhavgadhave726@gmail.com",
+      token: "654321",
+      type: "recovery",
+    });
   });
 });
