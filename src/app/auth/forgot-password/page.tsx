@@ -111,7 +111,7 @@ export default function ForgotPasswordPage() {
                 </p>
                 <p className="text-xs leading-relaxed text-emerald-800">
                   If a registered account exists for this email, we sent recovery instructions.
-                  You can enter your 6-digit recovery code below or open the link in your inbox.
+                  You can enter your 8-digit recovery code below or open the link in your inbox.
                 </p>
               </div>
 
@@ -135,10 +135,10 @@ export default function ForgotPasswordPage() {
                     autoComplete="one-time-code"
                     maxLength={8}
                     disabled={verifyingOtp}
-                    placeholder="Enter 6-digit code"
+                    placeholder="Enter 8-digit code"
                     value={otpCode}
                     onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ""))}
-                    className="text-center font-mono text-lg font-bold tracking-[0.25em]"
+                    className="text-center font-mono text-lg font-bold tracking-[0.2em] placeholder:tracking-[0.15em]"
                   />
                 </div>
                 <Button

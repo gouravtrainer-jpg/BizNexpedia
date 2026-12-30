@@ -250,10 +250,10 @@ function RegisterFormInner() {
                     autoComplete="one-time-code"
                     maxLength={8}
                     disabled={verifyingOtp}
-                    placeholder="Enter 6-digit code"
+                    placeholder="Enter 8-digit code"
                     value={otpCode}
                     onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ""))}
-                    className="text-center font-mono text-lg font-bold tracking-[0.25em]"
+                    className="text-center font-mono text-lg font-bold tracking-[0.2em] placeholder:tracking-[0.15em]"
                   />
                 </div>
 
