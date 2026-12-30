@@ -298,7 +298,7 @@ export function computeEntitlementFromState(params: {
   const featureList: FeatureAccessItem[] =
     accountType === "individual"
       ? [
-          { label: "Profile photo & basic profile management", enabled: true },
+          { label: "Profile photo, cover banner & basic profile management", enabled: true },
           { label: "Create & save article drafts", enabled: canCreateArticleDraft },
           { label: "Submit articles for editorial review", enabled: canSubmitArticle },
           { label: "Additional gallery & article image uploads", enabled: canUploadAdditionalMedia },
@@ -309,7 +309,7 @@ export function computeEntitlementFromState(params: {
           },
         ]
       : [
-          { label: "Business profile & logo upload", enabled: true },
+          { label: "Business profile, logo & cover banner upload", enabled: true },
           { label: "Create & submit articles for editorial approval", enabled: canSubmitArticle },
           { label: "Public ratings & reviews", enabled: canReceivePublicReviews },
           { label: "Additional gallery & article image uploads", enabled: canUploadAdditionalMedia },

@@ -133,6 +133,15 @@ function makeAccountAdminMock(params: {
 
   const client = {
     auth: { getUser: async () => ({ data: { user: null } }) },
+    storage: {
+      from: (bucket: string) => ({
+        upload: async (path: string) => ({ data: { path }, error: null }),
+        getPublicUrl: (path: string) => ({
+          data: { publicUrl: `https://example.supabase.co/storage/v1/object/public/${bucket}/${path}` },
+        }),
+        remove: async () => ({ data: [], error: null }),
+      }),
+    },
     from: (table: string) => {
       if (table === "admin_settings") {
         return {
@@ -237,6 +246,34 @@ function makeAccountAdminMock(params: {
                 limit: async () => ({ data: [], error: null }),
                 maybeSingle: async () => ({ data: params.profileRow ?? null, error: null }),
               }),
+            }),
+          }),
+          update: () => ({
+            eq: () => {
+              const chain = {
+                eq: () => chain,
+                in: () => chain,
+                is: () => chain,
+                select: () => ({
+                  maybeSingle: async () => ({ data: params.profileRow ?? { id: "prof-1" }, error: null }),
+                }),
+                then: (resolve: (val: { error: null }) => void) => resolve({ error: null }),
+              };
+              return chain;
+            },
+          }),
+        };
+      }
+      if (table === "profile_media") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: async () => ({ count: 0, error: null }),
+            }),
+          }),
+          insert: (row: unknown) => ({
+            select: () => ({
+              single: async () => ({ data: { id: "media-1", ...(row as object) }, error: null }),
             }),
           }),
         };
@@ -533,7 +570,7 @@ describe("Final Subscription System — 18 Required Verification Cases", () => {
     expect(updatedTables).toContain("article_subscriptions");
     expect(updatedTables).not.toContain("articles");
 
-    // Verify Free upload restrictions: cover blocked on Free (403)
+    // Verify Free upload permissions: cover banner ALLOWED (200), gallery STILL blocked on Free (403)
     mockGetCurrentUserContext.mockResolvedValue({
       userId: userA,
       email: "a@biznexpedia.in",
@@ -548,12 +585,21 @@ describe("Final Subscription System — 18 Required Verification Cases", () => {
       profileRow: { id: profileId, owner_user_id: userA, editorial_status: "draft" },
     });
     mockCreateAdminClient.mockReturnValue(upFree.client);
-    const fd = new FormData();
-    fd.append("file", new File([new Uint8Array([137, 80, 78, 71])], "cover.png", { type: "image/png" }));
-    fd.append("purpose", "cover");
-    fd.append("profileId", profileId);
-    const freeCoverRes = await uploadPost(new Request("http://localhost/api/upload", { method: "POST", body: fd }));
-    expect(freeCoverRes.status).toBe(403);
+    const coverFd = new FormData();
+    coverFd.append("file", new File([new Uint8Array([137, 80, 78, 71])], "cover.png", { type: "image/png" }));
+    coverFd.append("purpose", "cover");
+    coverFd.append("profileId", profileId);
+    const freeCoverRes = await uploadPost(new Request("http://localhost/api/upload", { method: "POST", body: coverFd }));
+    expect(freeCoverRes.status).toBe(200);
+    const freeCoverJson = await freeCoverRes.json();
+    expect(freeCoverJson.publicUrl).toContain("/cover/");
+
+    const galleryFd = new FormData();
+    galleryFd.append("file", new File([new Uint8Array([137, 80, 78, 71])], "gallery.png", { type: "image/png" }));
+    galleryFd.append("purpose", "gallery");
+    galleryFd.append("profileId", profileId);
+    const freeGalleryRes = await uploadPost(new Request("http://localhost/api/upload", { method: "POST", body: galleryFd }));
+    expect(freeGalleryRes.status).toBe(403);
   });
 
   it("12–16: prevents price tampering, cross-user subscription access, bad signatures, and duplicate webhooks", async () => {

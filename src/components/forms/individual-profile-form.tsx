@@ -1594,7 +1594,7 @@ export function IndividualProfileForm({
               </div>
 
               <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4">
-                <Label htmlFor="indCoverUrl">Cover Banner (Premium Account)</Label>
+                <Label htmlFor="indCoverUrl">Cover Banner</Label>
                 <CoverBannerInstructions compact />
                 <div className="flex flex-wrap gap-2">
                   <Input

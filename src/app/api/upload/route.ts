@@ -123,8 +123,8 @@ export async function POST(request: Request) {
     );
   }
 
-  // Enforce Free vs Premium profile media limits (Free: primary logo/avatar only; Premium: additional cover & gallery images)
-  if (!isVerification && !ctx.isEditorialStaff && (purpose === "cover" || purpose === "gallery")) {
+  // Enforce Free vs Premium profile media limits (Free: profile photo/logo + cover banner; Premium: gallery photos)
+  if (!isVerification && !ctx.isEditorialStaff && purpose === "gallery") {
     const entitlement = await getUserAccountEntitlement(ctx.userId, {
       client: admin,
       isEditorialStaff: ctx.isEditorialStaff,
@@ -134,31 +134,29 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Free accounts allow profile photo/logo upload only. Upgrade to Premium to upload additional cover and gallery images.",
+            "Free accounts allow profile photo/logo and cover banner upload only. Upgrade to Premium to upload gallery photos.",
         },
         { status: 403 }
       );
     }
 
-    if (purpose === "gallery") {
-      let currentGalleryCount = stagedGalleryCount;
-      if (currentGalleryCount === null) {
-        const { count: existingGalleryCount } = await admin
-          .from("profile_media")
-          .select("id", { count: "exact", head: true })
-          .eq("profile_id", profileId)
-          .eq("media_type", "gallery");
-        currentGalleryCount = existingGalleryCount ?? 0;
-      }
+    let currentGalleryCount = stagedGalleryCount;
+    if (currentGalleryCount === null) {
+      const { count: existingGalleryCount } = await admin
+        .from("profile_media")
+        .select("id", { count: "exact", head: true })
+        .eq("profile_id", profileId)
+        .eq("media_type", "gallery");
+      currentGalleryCount = existingGalleryCount ?? 0;
+    }
 
-      if (currentGalleryCount >= entitlement.maxGalleryImages) {
-        return NextResponse.json(
-          {
-            error: `Maximum gallery limit (${entitlement.maxGalleryImages} images) reached for your plan.`,
-          },
-          { status: 403 }
-        );
-      }
+    if (currentGalleryCount >= entitlement.maxGalleryImages) {
+      return NextResponse.json(
+        {
+          error: `Maximum gallery limit (${entitlement.maxGalleryImages} images) reached for your plan.`,
+        },
+        { status: 403 }
+      );
     }
   }
 
