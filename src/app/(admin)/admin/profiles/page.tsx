@@ -77,13 +77,14 @@ export default async function AdminProfilesListPage({
   searchParams: Promise<{
     editorial?: string;
     publication?: string;
+    category?: string;
     q?: string;
     tab?: string;
     reqStatus?: string;
   }>;
 }) {
   const ctx = await requireEditorialOrAdminUser();
-  const { editorial, publication, q, tab, reqStatus } = await searchParams;
+  const { editorial, publication, category, q, tab, reqStatus } = await searchParams;
 
   let admin;
   try {
@@ -135,8 +136,15 @@ export default async function AdminProfilesListPage({
   };
 
   const term = (q ?? "").trim().toLowerCase();
+  const categoryFilter = (category ?? "").trim().toLowerCase();
 
   const filteredProfiles = (rawProfiles ?? []).filter((p) => {
+    const pCat = unwrap(
+      p.category as { singular_name?: string; slug?: string } | Array<{ singular_name?: string; slug?: string }> | null
+    );
+    if (categoryFilter && categoryFilter !== "all" && pCat?.slug !== categoryFilter) {
+      return false;
+    }
     if (!term) return true;
     const owner = unwrap(
       p.owner as { full_name?: string; email?: string } | { full_name?: string; email?: string }[] | null
@@ -212,6 +220,7 @@ export default async function AdminProfilesListPage({
           {reqStatus && <input type="hidden" name="reqStatus" value={reqStatus} />}
           {editorial && <input type="hidden" name="editorial" value={editorial} />}
           {publication && <input type="hidden" name="publication" value={publication} />}
+          {categoryFilter && <input type="hidden" name="category" value={categoryFilter} />}
           <input
             type="text"
             name="q"
@@ -317,6 +326,47 @@ export default async function AdminProfilesListPage({
           </Link>
         ))}
       </div>
+
+      {/* Category Filter Pills */}
+      {!showingEditRequests && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Category:
+          </span>
+          {[
+            { slug: "", label: "All" },
+            { slug: "individual", label: "IND" },
+            { slug: "business", label: "BIZ" },
+            { slug: "brand", label: "BRD" },
+            { slug: "organisation", label: "ORG" },
+            { slug: "institution", label: "INS" },
+            { slug: "doctor", label: "DOC" },
+            { slug: "iac", label: "IAC" },
+            { slug: "wka", label: "WKA" },
+          ].map((c) => {
+            const active = (categoryFilter || "") === c.slug;
+            const qs = new URLSearchParams();
+            if (editorial) qs.set("editorial", editorial);
+            if (publication) qs.set("publication", publication);
+            if (q) qs.set("q", q);
+            if (c.slug) qs.set("category", c.slug);
+            const href = qs.toString() ? `/admin/profiles?${qs.toString()}` : "/admin/profiles";
+            return (
+              <Link
+                key={c.label}
+                href={href}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                  active
+                    ? "bg-royal-600 text-white"
+                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {c.label}
+              </Link>
+            );
+          })}
+        </div>
+      )}
 
       {showingEditRequests ? (
         <Card>

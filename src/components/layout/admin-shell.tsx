@@ -50,6 +50,7 @@ const ADMIN_MODULES: ReadonlyArray<{
   { href: "/admin/profiles?publication=unpublished", label: "Unpublished Profiles", icon: EyeOff, match: "query" },
   { href: "/admin/profiles?publication=suspended", label: "Suspended Profiles", icon: ShieldAlert, match: "query" },
   { href: "/admin/profiles/reviews", label: "Profile Reviews", icon: Star, match: "prefix", adminOnly: true },
+  { href: "/admin/categories", label: "IAC & WKA Categories", icon: Tags, match: "prefix", adminOnly: true },
   { href: "/admin/payments", label: "Payments", icon: CreditCard, match: "prefix", adminOnly: true },
   { href: "/admin/subscriptions", label: "Subscriptions & Renewals", icon: RefreshCw, match: "prefix", adminOnly: true },
   { href: "/admin/verification", label: "Verification Requests", icon: BadgeCheck, match: "prefix", adminOnly: true },

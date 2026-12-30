@@ -85,6 +85,34 @@ export const DEFAULT_CATEGORIES: Omit<Category, "id">[] = [
     sort_order: 6,
     is_active: true,
   },
+  {
+    slug: "iac",
+    name: "Influencers, Artists & Celebrities",
+    singular_name: "Influencer, Artist & Celebrity",
+    description:
+      "Encyclopedia profiles for actors, creators, musicians, dancers, painters, salon & makeup leaders, fashion designers, authors, speakers, athletes, record holders, DJs, and public figures.",
+    icon: "Sparkles",
+    id_prefix: "IAC",
+    is_paid_required: false,
+    default_plan_amount_paise: 0,
+    validity_days: 365,
+    sort_order: 7,
+    is_active: true,
+  },
+  {
+    slug: "wka",
+    name: "Wonder Kids & Young Achievers",
+    singular_name: "Wonder Kid & Young Achiever",
+    description:
+      "Encyclopedia profiles celebrating young prodigies, child innovators, record holders, scholars, athletes, young authors, artists, and exceptional achievers.",
+    icon: "Trophy",
+    id_prefix: "WKA",
+    is_paid_required: false,
+    default_plan_amount_paise: 0,
+    validity_days: 365,
+    sort_order: 8,
+    is_active: true,
+  },
 ];
 
 export const SEARCH_SUGGESTIONS = [

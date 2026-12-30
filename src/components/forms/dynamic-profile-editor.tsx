@@ -29,6 +29,8 @@ import { getCategoryMetaBySlug } from "@/lib/data/categories";
 import { DoctorProfileForm } from "@/components/forms/doctor-profile-form";
 import { IndividualProfileForm } from "@/components/forms/individual-profile-form";
 import { BrandProfileForm } from "@/components/forms/brand-profile-form";
+import { IacProfileForm } from "@/components/forms/iac-profile-form";
+import { WkaProfileForm } from "@/components/forms/wka-profile-form";
 import { CoverBannerInstructions } from "@/components/forms/cover-banner-hint";
 import { ProfileEditRequestControls } from "@/components/dashboard/profile-edit-request-controls";
 import { SearchableCombobox } from "@/components/ui/searchable-combobox";
@@ -83,19 +85,31 @@ export function DynamicProfileEditor({
     () => categories.find((c) => c.slug === "doctor") ?? null,
     [categories]
   );
+  const dbIacCategory = useMemo(
+    () => categories.find((c) => c.slug === "iac") ?? null,
+    [categories]
+  );
+  const dbWkaCategory = useMemo(
+    () => categories.find((c) => c.slug === "wka") ?? null,
+    [categories]
+  );
 
   const effectiveCategories = useMemo(() => {
-    if (dbDoctorCategory) return categories;
-    const doctorMeta = getCategoryMetaBySlug("doctor");
-    if (!doctorMeta) return categories;
-    return [
-      ...categories,
-      {
-        id: "__doctor_pending_migration__",
-        ...doctorMeta,
-      },
-    ];
-  }, [categories, dbDoctorCategory]);
+    const next = [...categories];
+    if (!dbDoctorCategory) {
+      const doctorMeta = getCategoryMetaBySlug("doctor");
+      if (doctorMeta) next.push({ id: "__doctor_pending_migration__", ...doctorMeta });
+    }
+    if (!dbIacCategory) {
+      const iacMeta = getCategoryMetaBySlug("iac");
+      if (iacMeta) next.push({ id: "__iac_pending_migration__", ...iacMeta });
+    }
+    if (!dbWkaCategory) {
+      const wkaMeta = getCategoryMetaBySlug("wka");
+      if (wkaMeta) next.push({ id: "__wka_pending_migration__", ...wkaMeta });
+    }
+    return next;
+  }, [categories, dbDoctorCategory, dbIacCategory, dbWkaCategory]);
 
   const defaultCat =
     effectiveCategories.find((c) => c.id === initialProfile?.category_id) ??
@@ -894,6 +908,40 @@ export function DynamicProfileEditor({
         latestEditRequest={latestEditRequest}
         editRequestHistory={editRequestHistory}
         lastVerifiedDate={lastVerifiedDate}
+      />
+    );
+  }
+
+  if (selectedCategory?.slug === "iac") {
+    return (
+      <IacProfileForm
+        categories={effectiveCategories}
+        iacCategoryId={selectedCategory.id}
+        iacCategoryInDb={Boolean(dbIacCategory)}
+        onSelectCategoryId={(nextId) => setCategoryId(nextId)}
+        initialProfile={initialProfile}
+        initialFieldValues={initialFieldValues}
+        initialSections={initialSections}
+        correctionNotes={correctionNotes}
+        latestEditRequest={latestEditRequest}
+        editRequestHistory={editRequestHistory}
+      />
+    );
+  }
+
+  if (selectedCategory?.slug === "wka") {
+    return (
+      <WkaProfileForm
+        categories={effectiveCategories}
+        wkaCategoryId={selectedCategory.id}
+        wkaCategoryInDb={Boolean(dbWkaCategory)}
+        onSelectCategoryId={(nextId) => setCategoryId(nextId)}
+        initialProfile={initialProfile}
+        initialFieldValues={initialFieldValues}
+        initialSections={initialSections}
+        correctionNotes={correctionNotes}
+        latestEditRequest={latestEditRequest}
+        editRequestHistory={editRequestHistory}
       />
     );
   }

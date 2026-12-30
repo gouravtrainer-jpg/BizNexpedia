@@ -50,6 +50,13 @@ import { getCategoryVisualTheme } from "@/lib/data/category-themes";
 import { extractDoctorViewData } from "@/lib/profiles/doctor";
 import { extractIndividualViewData } from "@/lib/profiles/individual";
 import { extractBrandViewData } from "@/lib/profiles/brand";
+import { extractIacViewData } from "@/lib/profiles/iac";
+import { extractWkaPublicViewData } from "@/lib/profiles/wka";
+import { extractSectionMetadata } from "@/lib/profiles/iac-wka-shared";
+import {
+  IacPublicSections,
+  WkaPublicSections,
+} from "@/components/public/iac-wka-public-sections";
 import { formatIstDateTime } from "@/lib/india/constants";
 import { buildWhatsappHref, sanitizeExternalUrl } from "@/lib/utils";
 import type {
@@ -179,12 +186,22 @@ export function PublicProfileView({
   const categorySlug = category?.slug ?? "business";
   const theme = getCategoryVisualTheme(categorySlug);
   const CategoryIcon = theme.Icon;
-  const isPersonProfile = categorySlug === "individual" || categorySlug === "doctor";
+  const isPersonProfile =
+    categorySlug === "individual" ||
+    categorySlug === "doctor" ||
+    categorySlug === "iac" ||
+    categorySlug === "wka";
   const visibleCustomSections = sections.filter((s) => s.is_visible);
 
   const publicFields = fieldValues.filter((fv) => {
     if (!fv.field?.is_public) return false;
+    if (fv.field?.field_key?.startsWith("guardian_")) return false;
     if (Array.isArray(fv.value_json)) return fv.value_json.length > 0;
+    if (fv.value_json && typeof fv.value_json === "object") {
+      return Object.values(fv.value_json as Record<string, unknown>).some((v) =>
+        Boolean(typeof v === "string" ? v.trim() : v)
+      );
+    }
     return Boolean(fv.value_text && fv.value_text.trim().length > 0);
   });
 
@@ -194,6 +211,18 @@ export function PublicProfileView({
     categorySlug === "individual" ? extractIndividualViewData(profile, publicFields) : null;
   const brandData =
     categorySlug === "brand" ? extractBrandViewData(profile, publicFields) : null;
+  const iacData =
+    categorySlug === "iac"
+      ? extractIacViewData(profile, isPreview ? fieldValues : publicFields, {
+          includeUnapprovedCustomCategory: isPreview,
+        })
+      : null;
+  const wkaData =
+    categorySlug === "wka"
+      ? extractWkaPublicViewData(profile, isPreview ? fieldValues : publicFields, {
+          includeUnapprovedCustomCategory: isPreview,
+        })
+      : null;
 
   const reviewCount = profileReviews?.initialReviews.length ?? 0;
   const reviewAverage =
@@ -303,12 +332,15 @@ export function PublicProfileView({
   );
 
   // Dynamically assemble sticky section navigation strictly from actual populated sections
-  const navItems: ProfileNavItem[] = [
-    {
-      id: "biography",
-      label: isPersonProfile ? "Biography" : "Overview",
-    },
-  ];
+  const navItems: ProfileNavItem[] =
+    iacData || wkaData
+      ? [{ id: "about", label: "About" }]
+      : [
+          {
+            id: "biography",
+            label: isPersonProfile ? "Biography" : "Overview",
+          },
+        ];
 
   if (doctorData) {
     navItems.push({ id: "qualifications", label: "Qualifications" });
@@ -347,6 +379,62 @@ export function PublicProfileView({
     if (hasBrandLeadership) navItems.push({ id: "leadership", label: "Leadership" });
     if (hasBrandOfferings) navItems.push({ id: "offerings", label: "Products & Services" });
     if (hasBrandAuthority) navItems.push({ id: "achievements", label: "Achievements" });
+  } else if (iacData) {
+    if (iacData.professionalJourney) {
+      navItems.push({ id: "professional-journey", label: "Journey" });
+    }
+    if (iacData.featuredWork.length > 0) {
+      navItems.push({
+        id: "featured-work",
+        label: "Featured Work",
+        count: iacData.featuredWork.length,
+      });
+    }
+    if (iacData.achievements.length > 0) {
+      navItems.push({
+        id: "achievements",
+        label: "Achievements",
+        count: iacData.achievements.length,
+      });
+    }
+    if (iacData.mediaPublications.length > 0) {
+      navItems.push({
+        id: "media-publications",
+        label: "Media",
+        count: iacData.mediaPublications.length,
+      });
+    }
+    if (Object.values(iacData.professionalLinks).some(Boolean)) {
+      navItems.push({ id: "professional-links", label: "Links" });
+    }
+  } else if (wkaData) {
+    if (wkaData.talentJourney) {
+      navItems.push({ id: "talent-journey", label: "Talent Journey" });
+    }
+    if (wkaData.areaOfExcellence) {
+      navItems.push({ id: "area-of-excellence", label: "Excellence" });
+    }
+    if (wkaData.achievements.length > 0) {
+      navItems.push({
+        id: "achievements",
+        label: "Achievements",
+        count: wkaData.achievements.length,
+      });
+    }
+    if (wkaData.talentShowcase.length > 0) {
+      navItems.push({
+        id: "talent-showcase",
+        label: "Showcase",
+        count: wkaData.talentShowcase.length,
+      });
+    }
+    if (wkaData.mediaPublications.length > 0) {
+      navItems.push({
+        id: "media-publications",
+        label: "Media",
+        count: wkaData.mediaPublications.length,
+      });
+    }
   } else if (publicFields.length > 0) {
     navItems.push({
       id: "specifications",
@@ -474,9 +562,26 @@ export function PublicProfileView({
                     {profile.display_name}
                   </h1>
 
-                  {profile.primary_industry_or_role && (
+                  {(iacData?.popularName || wkaData?.popularName) && (
+                    <p className="mt-1 text-xs font-medium text-[#667085] sm:text-sm">
+                      Known as{" "}
+                      <span className="font-semibold text-[#14243A]">
+                        {iacData?.popularName || wkaData?.popularName}
+                      </span>
+                    </p>
+                  )}
+
+                  {(iacData
+                    ? iacData.professionalCategoryDisplay
+                    : wkaData
+                    ? wkaData.talentCategoryDisplay
+                    : profile.primary_industry_or_role) && (
                     <p className="mt-1.5 text-sm font-semibold text-royal-700 sm:text-base">
-                      {profile.primary_industry_or_role}
+                      {iacData
+                        ? iacData.professionalCategoryDisplay
+                        : wkaData
+                        ? wkaData.talentCategoryDisplay
+                        : profile.primary_industry_or_role}
                     </p>
                   )}
 
@@ -487,6 +592,12 @@ export function PublicProfileView({
                   )}
 
                   <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#667085]">
+                    {wkaData?.birthYear && (
+                      <Badge variant="gold" className="gap-1">
+                        <Calendar className="h-3 w-3" />
+                        Born {wkaData.birthYear}
+                      </Badge>
+                    )}
                     {(profile.city || profile.state) && (
                       <span className="inline-flex items-center gap-1.5 font-medium text-[#14243A]">
                         <MapPin className="h-3.5 w-3.5 text-[#102B59]" />
@@ -576,22 +687,29 @@ export function PublicProfileView({
         <div className="grid gap-8 lg:grid-cols-12">
           {/* Primary Profile Content Sections */}
           <div className="space-y-6 lg:col-span-8">
-            {/* Section A: Overview / Professional Biography */}
-            <ProfileSectionCard
-              id="biography"
-              title={biographyHeading}
-              subtitle={
-                profile.primary_industry_or_role ||
-                category?.singular_name ||
-                "Verified Directory Entry"
-              }
-              icon={<FileText className="h-4.5 w-4.5" />}
-            >
-              <ExpandableBio
-                leadText={profile.overview || "No overview provided yet."}
-                secondaryText={profile.description}
-              />
-            </ProfileSectionCard>
+            {/* IAC Dedicated Encyclopedia Sections (Order 5 -> 10) */}
+            {iacData ? (
+              <IacPublicSections data={iacData} />
+            ) : wkaData ? (
+              <WkaPublicSections data={wkaData} />
+            ) : (
+              /* Section A: Overview / Professional Biography */
+              <ProfileSectionCard
+                id="biography"
+                title={biographyHeading}
+                subtitle={
+                  profile.primary_industry_or_role ||
+                  category?.singular_name ||
+                  "Verified Directory Entry"
+                }
+                icon={<FileText className="h-4.5 w-4.5" />}
+              >
+                <ExpandableBio
+                  leadText={profile.overview || "No overview provided yet."}
+                  secondaryText={profile.description}
+                />
+              </ProfileSectionCard>
+            )}
 
             {/* Doctor Sections (Strict DOC category only) */}
             {doctorData && (
@@ -1756,6 +1874,8 @@ export function PublicProfileView({
             {/* Business / Organisation / Institution Structured Fields */}
             {!doctorData &&
               !individualData &&
+              !iacData &&
+              !wkaData &&
               !(categorySlug === "brand" && brandData) &&
               publicFields.length > 0 && (
                 <ProfileSectionCard
@@ -1796,17 +1916,45 @@ export function PublicProfileView({
                 </ProfileSectionCard>
               )}
 
-            {/* Custom Modular Sections */}
-            {visibleCustomSections.map((sec) => (
-              <ProfileSectionCard
-                key={sec.id}
-                id={`section-${sec.id}`}
-                title={sec.title}
-                icon={getSpecificationIcon(sec.title)}
-              >
-                <ExpandableBio leadText={sec.content} collapseThreshold={600} />
-              </ProfileSectionCard>
-            ))}
+            {/* Custom Modular Sections (Additional Information) */}
+            {visibleCustomSections.map((sec) => {
+              const secMeta = extractSectionMetadata(sec);
+              return (
+                <ProfileSectionCard
+                  key={sec.id}
+                  id={`section-${sec.id}`}
+                  title={sec.title}
+                  icon={getSpecificationIcon(sec.title)}
+                >
+                  <div className="space-y-4">
+                    {secMeta.imageUrl && (
+                      <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={secMeta.imageUrl}
+                          alt={sec.title}
+                          className="max-h-72 w-full object-cover"
+                          loading="lazy"
+                        />
+                      </div>
+                    )}
+                    <ExpandableBio leadText={sec.content} collapseThreshold={600} />
+                    {secMeta.link && (
+                      <div>
+                        <a
+                          href={secMeta.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-royal-700 hover:underline"
+                        >
+                          Reference Link <ExternalLink className="h-3 w-3 shrink-0" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                </ProfileSectionCard>
+              );
+            })}
 
             {/* Image Gallery */}
             {gallery.length > 0 && (

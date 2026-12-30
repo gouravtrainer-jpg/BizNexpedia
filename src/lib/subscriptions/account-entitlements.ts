@@ -80,7 +80,9 @@ export function normalizeAccountType(raw: unknown): AccountType | null {
 }
 
 export function inferAccountTypeFromCategorySlug(slug?: string | null): AccountType {
-  return slug === "individual" || slug === "doctor" ? "individual" : "business";
+  return slug === "individual" || slug === "doctor" || slug === "iac" || slug === "wka"
+    ? "individual"
+    : "business";
 }
 
 export function isSubscriptionActiveAt(
@@ -501,7 +503,11 @@ export async function getUserAccountEntitlement(
       : (p as { category?: { slug?: string } | null }).category;
     return cat?.slug;
   });
-  if (ownedSlugs.some((s) => s && s !== "individual" && s !== "doctor")) {
+  if (
+    ownedSlugs.some(
+      (s) => s && s !== "individual" && s !== "doctor" && s !== "iac" && s !== "wka"
+    )
+  ) {
     inferredFromProfiles = "business";
   }
 

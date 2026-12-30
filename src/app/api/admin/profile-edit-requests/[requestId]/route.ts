@@ -565,6 +565,7 @@ export async function POST(
         section_type: s.section_type,
         title: s.title,
         content: s.content,
+        metadata_json: s.metadata_json ?? {},
         sort_order: s.sort_order ?? idx,
         is_visible: s.is_visible,
       }))

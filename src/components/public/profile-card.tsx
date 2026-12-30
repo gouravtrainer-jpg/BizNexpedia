@@ -11,7 +11,11 @@ export function PublicProfileCard({ profile }: { profile: PublicProfileSummary }
   const categorySlug = profile.category?.slug ?? "business";
   const theme = getCategoryVisualTheme(categorySlug);
   const CategoryIcon = theme.Icon;
-  const isPerson = categorySlug === "individual" || categorySlug === "doctor";
+  const isPerson =
+    categorySlug === "individual" ||
+    categorySlug === "doctor" ||
+    categorySlug === "iac" ||
+    categorySlug === "wka";
   const locationText = [profile.city, profile.state].filter(Boolean).join(", ") || "India";
   const summaryText =
     profile.tagline || profile.overview || "Editorially reviewed profile on BizNexpedia.";

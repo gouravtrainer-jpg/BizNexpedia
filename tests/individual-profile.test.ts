@@ -173,6 +173,8 @@ describe("Individual (IND) Profile Enhancement — Complete Feature Suite", () =
       "organisation",
       "institution",
       "doctor",
+      "iac",
+      "wka",
     ]);
     expect(INDIVIDUAL_PROFESSIONAL_CATEGORIES).toContain("Trainer");
     expect(INDIVIDUAL_PROFESSIONAL_CATEGORIES).toContain("Teacher");

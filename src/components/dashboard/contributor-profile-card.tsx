@@ -70,6 +70,8 @@ export interface ContributorProfileCardData {
 function renderCategoryWatermark(slug?: string | null) {
   switch (slug) {
     case "individual":
+    case "iac":
+    case "wka":
       return <User className="h-14 w-14 text-white/10" aria-hidden="true" />;
     case "brand":
       return <Award className="h-14 w-14 text-white/10" aria-hidden="true" />;

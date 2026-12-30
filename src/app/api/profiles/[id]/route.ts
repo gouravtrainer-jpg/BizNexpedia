@@ -8,6 +8,13 @@ import { profileUpsertSchema } from "@/lib/validation/schemas";
 import { normalizeDoctorFieldValues } from "@/lib/profiles/doctor";
 import { normalizeIndividualFieldValues } from "@/lib/profiles/individual";
 import { normalizeBrandFieldValues } from "@/lib/profiles/brand";
+import { normalizeIacFieldValues } from "@/lib/profiles/iac";
+import { normalizeWkaFieldValues } from "@/lib/profiles/wka";
+import { normalizeSlugSegment } from "@/lib/profiles/iac-wka-shared";
+import {
+  fetchApprovedSubcategoryLabels,
+  recordPendingCustomSubcategory,
+} from "@/lib/profiles/subcategories";
 import {
   buildLiveProfileSnapshot,
   getActiveProfileEditRequest,
@@ -223,6 +230,64 @@ export async function PATCH(
       primaryIndustryOrRole: input.primaryIndustryOrRole.trim() || brandRole,
       fieldValues: normalizedBrand.fieldValues,
     };
+  } else if (existingCatSlug === "iac") {
+    const approvedLabels = await fetchApprovedSubcategoryLabels(admin, existing.category_id);
+    const normalizedIac = normalizeIacFieldValues(input.fieldValues ?? {}, {
+      approvedCategoryLabels: approvedLabels,
+    });
+    if (normalizedIac.error) {
+      return NextResponse.json({ error: normalizedIac.error }, { status: 400 });
+    }
+    const chosenCat = String(normalizedIac.fieldValues.professional_category ?? "");
+    const iacRole =
+      chosenCat === "Other"
+        ? String(
+            normalizedIac.fieldValues.approved_custom_category || "Influencer, Artist & Celebrity"
+          )
+        : chosenCat || String(normalizedIac.fieldValues.area_of_expertise || "");
+    input = {
+      ...input,
+      primaryIndustryOrRole: input.primaryIndustryOrRole.trim() || iacRole,
+      fieldValues: normalizedIac.fieldValues,
+    };
+    if (normalizedIac.pendingCustomCategory) {
+      await recordPendingCustomSubcategory({
+        client: admin,
+        categoryId: existing.category_id,
+        label: normalizedIac.pendingCustomCategory,
+        userId: ctx.userId,
+        profileId: id,
+      });
+    }
+  } else if (existingCatSlug === "wka") {
+    const approvedLabels = await fetchApprovedSubcategoryLabels(admin, existing.category_id);
+    const normalizedWka = normalizeWkaFieldValues(input.fieldValues ?? {}, {
+      approvedCategoryLabels: approvedLabels,
+    });
+    if (normalizedWka.error) {
+      return NextResponse.json({ error: normalizedWka.error }, { status: 400 });
+    }
+    const chosenCat = String(normalizedWka.fieldValues.talent_category ?? "");
+    const wkaRole =
+      chosenCat === "Other"
+        ? String(
+            normalizedWka.fieldValues.approved_custom_category || "Wonder Kid & Young Achiever"
+          )
+        : chosenCat || String(normalizedWka.fieldValues.area_of_excellence || "");
+    input = {
+      ...input,
+      primaryIndustryOrRole: input.primaryIndustryOrRole.trim() || wkaRole,
+      fieldValues: normalizedWka.fieldValues,
+    };
+    if (normalizedWka.pendingCustomCategory) {
+      await recordPendingCustomSubcategory({
+        client: admin,
+        categoryId: existing.category_id,
+        label: normalizedWka.pendingCustomCategory,
+        userId: ctx.userId,
+        profileId: id,
+      });
+    }
   }
 
   // When editing an approved profile after Admin authorization, stage updates safely without mutating the live public profile!
@@ -280,9 +345,12 @@ export async function PATCH(
     });
   }
 
+  const requestedSlug = input.slug ? normalizeSlugSegment(input.slug) : "";
+
   let updateQuery = admin
     .from("profiles")
     .update({
+      ...(requestedSlug ? { slug: requestedSlug } : {}),
       display_name: input.displayName,
       tagline: input.tagline,
       overview: input.overview,
@@ -318,6 +386,12 @@ export async function PATCH(
   const { data: updated, error: updateErr } = await updateQuery.select("*").maybeSingle();
 
   if (updateErr) {
+    if (updateErr.code === "23505") {
+      return NextResponse.json(
+        { error: "This Profile URL Slug is already in use. Please choose another slug." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       { error: "Failed to update profile" },
       { status: 500 }
@@ -363,6 +437,7 @@ export async function PATCH(
         section_type: s.section_type,
         title: s.title,
         content: s.content,
+        metadata_json: s.metadata_json ?? {},
         sort_order: s.sort_order ?? idx,
         is_visible: s.is_visible,
       }))

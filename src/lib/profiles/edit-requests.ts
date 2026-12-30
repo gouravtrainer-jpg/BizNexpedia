@@ -235,6 +235,10 @@ export async function buildLiveProfileSnapshot(
       section_type: String(s.section_type ?? "custom"),
       title: String(s.title ?? ""),
       content: String(s.content ?? ""),
+      metadata_json: ((s as { metadata_json?: Record<string, unknown> }).metadata_json ?? {}) as Record<
+        string,
+        unknown
+      >,
       sort_order: Number(s.sort_order ?? 0),
       is_visible: Boolean(s.is_visible ?? true),
     })),
@@ -284,6 +288,7 @@ export function mergeUpsertInputIntoSnapshot(
       section_type: string;
       title: string;
       content: string;
+      metadata_json?: Record<string, unknown>;
       sort_order?: number;
       is_visible: boolean;
     }>;
@@ -329,6 +334,7 @@ export function mergeUpsertInputIntoSnapshot(
       section_type: s.section_type,
       title: s.title,
       content: s.content,
+      metadata_json: s.metadata_json ?? {},
       sort_order: s.sort_order ?? idx,
       is_visible: s.is_visible,
     })),

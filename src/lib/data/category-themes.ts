@@ -4,7 +4,9 @@ import {
   Building2,
   GraduationCap,
   Landmark,
+  Sparkles,
   Stethoscope,
+  Trophy,
   UserCheck,
 } from "lucide-react";
 
@@ -14,7 +16,9 @@ export type CategorySlugKey =
   | "brand"
   | "organisation"
   | "institution"
-  | "doctor";
+  | "doctor"
+  | "iac"
+  | "wka";
 
 export const DEFAULT_NAVY_BANNER_COLOR = "#102B59";
 export const DEFAULT_NAVY_BANNER_GRADIENT =
@@ -116,6 +120,32 @@ const THEMES: Record<CategorySlugKey, CategoryVisualTheme> = {
     activeTabClasses: "border-sky-700 bg-sky-700 text-white shadow-sm",
     accentBarClasses: "from-sky-500 via-cyan-400 to-emerald-500",
     Icon: Stethoscope,
+  },
+  iac: {
+    slug: "iac",
+    code: "IAC",
+    identityLabel: "Creators, Artists & Public Figures",
+    coverGradient: UNIFIED_NAVY_COVER_CLASSES,
+    coverGlow: UNIFIED_NAVY_GLOW_CLASSES,
+    roleTextClasses: "text-royal-700",
+    pillClasses: "border-[#D4AF37]/60 bg-white/95 text-[#6D4C1B]",
+    iconBgClasses: "bg-amber-50 text-[#845E18] border-[#D4AF37]/40",
+    activeTabClasses: "border-[#102B59] bg-[#102B59] text-white shadow-sm",
+    accentBarClasses: "from-[#D4AF37] via-amber-400 to-royal-600",
+    Icon: Sparkles,
+  },
+  wka: {
+    slug: "wka",
+    code: "WKA",
+    identityLabel: "Wonder Kids & Young Achievers",
+    coverGradient: UNIFIED_NAVY_COVER_CLASSES,
+    coverGlow: UNIFIED_NAVY_GLOW_CLASSES,
+    roleTextClasses: "text-emerald-700",
+    pillClasses: "border-emerald-200/90 bg-white/95 text-emerald-900",
+    iconBgClasses: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    activeTabClasses: "border-emerald-700 bg-emerald-700 text-white shadow-sm",
+    accentBarClasses: "from-emerald-500 via-[#D4AF37] to-sky-500",
+    Icon: Trophy,
   },
 };
 

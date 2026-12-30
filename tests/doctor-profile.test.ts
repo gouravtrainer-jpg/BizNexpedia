@@ -155,6 +155,8 @@ describe("Doctor / Medical Professional Profile — Separate Workflow, Validatio
       "organisation",
       "institution",
       "doctor",
+      "iac",
+      "wka",
     ]);
     const docMeta = getCategoryMetaBySlug("doctor");
     expect(docMeta?.id_prefix).toBe("DOC");

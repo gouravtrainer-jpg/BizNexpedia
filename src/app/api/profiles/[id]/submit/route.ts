@@ -10,6 +10,8 @@ import {
 import { validateDoctorSubmission } from "@/lib/profiles/doctor";
 import { validateIndividualSubmission } from "@/lib/profiles/individual";
 import { validateBrandSubmission } from "@/lib/profiles/brand";
+import { validateIacSubmission } from "@/lib/profiles/iac";
+import { validateWkaSubmission } from "@/lib/profiles/wka";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { logAuditEvent } from "@/lib/security/audit";
 import { dispatchNotification } from "@/lib/notifications/dispatcher";
@@ -135,6 +137,44 @@ export async function POST(
         if (!brandCheck.ok) {
           return NextResponse.json(
             { error: brandCheck.errors[0], issues: brandCheck.errors },
+            { status: 400 }
+          );
+        }
+      } else if (liveCatSlug === "iac") {
+        const iacCheck = validateIacSubmission({
+          displayName: sp.display_name,
+          tagline: sp.tagline,
+          overview: sp.overview,
+          description: sp.description,
+          city: sp.city,
+          state: sp.state,
+          country: sp.country,
+          logoUrl: sp.logo_url,
+          fieldValues: stagedSnapshot.fieldValues ?? {},
+          sections: stagedSnapshot.sections,
+        });
+        if (!iacCheck.ok) {
+          return NextResponse.json(
+            { error: iacCheck.errors[0], issues: iacCheck.errors },
+            { status: 400 }
+          );
+        }
+      } else if (liveCatSlug === "wka") {
+        const wkaCheck = validateWkaSubmission({
+          displayName: sp.display_name,
+          tagline: sp.tagline,
+          overview: sp.overview,
+          description: sp.description,
+          city: sp.city,
+          state: sp.state,
+          country: sp.country,
+          logoUrl: sp.logo_url,
+          fieldValues: stagedSnapshot.fieldValues ?? {},
+          sections: stagedSnapshot.sections,
+        });
+        if (!wkaCheck.ok) {
+          return NextResponse.json(
+            { error: wkaCheck.errors[0], issues: wkaCheck.errors },
             { status: 400 }
           );
         }
@@ -268,56 +308,88 @@ export async function POST(
 
   // Enforce Doctor-specific required fields + Declaration server-side before RPC submission
   try {
-    const { data: profMeta } = await supabase
-      .from("profiles")
-      .select(
-        "display_name, overview, city, state, owner_user_id, category:categories(slug), field_values:profile_field_values(value_text, value_json, field:category_fields(field_key))"
-      )
-      .eq("id", id)
-      .is("deleted_at", null)
-      .maybeSingle();
+      const { data: profMeta } = await supabase
+        .from("profiles")
+        .select(
+          "display_name, tagline, overview, description, city, state, country, logo_url, slug, owner_user_id, category:categories(slug), field_values:profile_field_values(value_text, value_json, field:category_fields(field_key))"
+        )
+        .eq("id", id)
+        .is("deleted_at", null)
+        .maybeSingle();
 
-    if (profMeta && profMeta.owner_user_id === ctx.userId) {
-      const catMeta = Array.isArray(profMeta.category)
-        ? profMeta.category[0]
-        : profMeta.category;
-      const catSlug = (catMeta as { slug?: string } | null)?.slug;
-      if (catSlug === "doctor" || catSlug === "individual" || catSlug === "brand") {
-        const fvMap: Record<string, unknown> = {};
-        const fvRows = (profMeta.field_values ?? []) as Array<{
-          value_text?: string | null;
-          value_json?: unknown;
-          field?: { field_key?: string } | Array<{ field_key?: string }> | null;
-        }>;
-        for (const r of fvRows) {
-          const fObj = Array.isArray(r.field) ? r.field[0] : r.field;
-          const k = fObj?.field_key;
-          if (k) fvMap[k] = r.value_json ?? r.value_text ?? "";
-        }
-        const checkResult =
-          catSlug === "doctor"
-            ? validateDoctorSubmission({
-                displayName: profMeta.display_name,
-                overview: profMeta.overview,
-                city: profMeta.city,
-                state: profMeta.state,
-                fieldValues: fvMap,
-              })
-            : catSlug === "individual"
-            ? validateIndividualSubmission({
-                displayName: profMeta.display_name,
-                overview: profMeta.overview,
-                city: profMeta.city,
-                state: profMeta.state,
-                fieldValues: fvMap,
-              })
-            : validateBrandSubmission({
-                displayName: profMeta.display_name,
-                overview: profMeta.overview,
-                city: profMeta.city,
-                state: profMeta.state,
-                fieldValues: fvMap,
-              });
+      if (profMeta && profMeta.owner_user_id === ctx.userId) {
+        const catMeta = Array.isArray(profMeta.category)
+          ? profMeta.category[0]
+          : profMeta.category;
+        const catSlug = (catMeta as { slug?: string } | null)?.slug;
+        if (
+          catSlug === "doctor" ||
+          catSlug === "individual" ||
+          catSlug === "brand" ||
+          catSlug === "iac" ||
+          catSlug === "wka"
+        ) {
+          const fvMap: Record<string, unknown> = {};
+          const fvRows = (profMeta.field_values ?? []) as Array<{
+            value_text?: string | null;
+            value_json?: unknown;
+            field?: { field_key?: string } | Array<{ field_key?: string }> | null;
+          }>;
+          for (const r of fvRows) {
+            const fObj = Array.isArray(r.field) ? r.field[0] : r.field;
+            const k = fObj?.field_key;
+            if (k) fvMap[k] = r.value_json ?? r.value_text ?? "";
+          }
+          const checkResult =
+            catSlug === "doctor"
+              ? validateDoctorSubmission({
+                  displayName: profMeta.display_name,
+                  overview: profMeta.overview,
+                  city: profMeta.city,
+                  state: profMeta.state,
+                  fieldValues: fvMap,
+                })
+              : catSlug === "individual"
+              ? validateIndividualSubmission({
+                  displayName: profMeta.display_name,
+                  overview: profMeta.overview,
+                  city: profMeta.city,
+                  state: profMeta.state,
+                  fieldValues: fvMap,
+                })
+              : catSlug === "brand"
+              ? validateBrandSubmission({
+                  displayName: profMeta.display_name,
+                  overview: profMeta.overview,
+                  city: profMeta.city,
+                  state: profMeta.state,
+                  fieldValues: fvMap,
+                })
+              : catSlug === "iac"
+              ? validateIacSubmission({
+                  displayName: profMeta.display_name,
+                  tagline: profMeta.tagline,
+                  overview: profMeta.overview,
+                  description: profMeta.description,
+                  city: profMeta.city,
+                  state: profMeta.state,
+                  country: profMeta.country,
+                  logoUrl: profMeta.logo_url,
+                  slug: profMeta.slug,
+                  fieldValues: fvMap,
+                })
+              : validateWkaSubmission({
+                  displayName: profMeta.display_name,
+                  tagline: profMeta.tagline,
+                  overview: profMeta.overview,
+                  description: profMeta.description,
+                  city: profMeta.city,
+                  state: profMeta.state,
+                  country: profMeta.country,
+                  logoUrl: profMeta.logo_url,
+                  slug: profMeta.slug,
+                  fieldValues: fvMap,
+                });
         if (!checkResult.ok) {
           return NextResponse.json(
             { error: checkResult.errors[0], issues: checkResult.errors },

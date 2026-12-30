@@ -79,6 +79,7 @@ export interface ProfileStagedSnapshot {
     section_type: string;
     title: string;
     content: string;
+    metadata_json?: Record<string, unknown>;
     sort_order: number;
     is_visible: boolean;
   }>;
@@ -123,7 +124,78 @@ export type CategorySlug =
   | "brand"
   | "organisation"
   | "institution"
-  | "doctor";
+  | "doctor"
+  | "iac"
+  | "wka";
+
+export interface ProfileSubcategoryRecord {
+  id: string;
+  category_id: string;
+  label: string;
+  slug: string;
+  status: "approved" | "pending" | "rejected";
+  is_active: boolean;
+  sort_order: number;
+  requested_by_user_id: string | null;
+  requested_profile_id: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IacFeaturedWorkEntry {
+  title: string;
+  description: string;
+  imageUrl: string;
+  link: string;
+}
+
+export interface IacAchievementEntry {
+  title: string;
+  organization: string;
+  year: string;
+  description: string;
+  imageUrl: string;
+  link: string;
+}
+
+export interface MediaPublicationEntry {
+  title: string;
+  publisher: string;
+  year: string;
+  imageUrl: string;
+  link: string;
+}
+
+export interface IacProfessionalLinks {
+  website?: string;
+  instagram?: string;
+  facebook?: string;
+  linkedin?: string;
+  youtubeChannel?: string;
+  otherLink?: string;
+}
+
+export interface WkaAchievementEntry {
+  title: string;
+  competitionName: string;
+  organization: string;
+  year: string;
+  rankOrResult: string;
+  description: string;
+  imageUrl: string;
+  link: string;
+}
+
+export interface WkaTalentShowcaseEntry {
+  title: string;
+  description: string;
+  imageUrl: string;
+  link: string;
+}
+
+export type WkaGuardianRelationship = "Father" | "Mother" | "Legal Guardian" | "Other";
 
 export type DoctorConsultationMode = "Online" | "Offline" | "Both";
 

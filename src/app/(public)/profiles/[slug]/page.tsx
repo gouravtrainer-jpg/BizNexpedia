@@ -213,7 +213,9 @@ export default async function PublicProfileDetailPage({
   const schemaType =
     category?.slug === "doctor"
       ? "Physician"
-      : category?.slug === "individual"
+      : category?.slug === "individual" ||
+        category?.slug === "iac" ||
+        category?.slug === "wka"
       ? "Person"
       : category?.slug === "institution"
       ? "EducationalOrganization"

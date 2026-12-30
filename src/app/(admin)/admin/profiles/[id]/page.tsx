@@ -1,10 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Building2, GitCompare, ShieldAlert, Stethoscope, UserCheck } from "lucide-react";
+import { ArrowLeft, Building2, GitCompare, ShieldAlert, Sparkles, Stethoscope, Trophy, UserCheck } from "lucide-react";
 import { requireEditorialOrAdminUser } from "@/lib/auth/rbac";
 import { extractDoctorViewData } from "@/lib/profiles/doctor";
 import { extractIndividualViewData } from "@/lib/profiles/individual";
 import { extractBrandViewData } from "@/lib/profiles/brand";
+import { IAC_PROFESSIONAL_CATEGORY_OPTIONS, extractIacViewData } from "@/lib/profiles/iac";
+import {
+  WKA_TALENT_CATEGORY_OPTIONS,
+  extractWkaPrivateGuardianData,
+  extractWkaPublicViewData,
+} from "@/lib/profiles/wka";
+import { AdminProfileCategoryOverride } from "@/components/admin/admin-profile-category-override";
 import { getLatestProfileVerifiedDate } from "@/lib/subscriptions/account-entitlements";
 import {
   buildLiveProfileSnapshot,
@@ -94,24 +101,37 @@ export default async function AdminProfileDetailPage({
   const isDoctorProfile = (cat as { slug?: string } | null)?.slug === "doctor";
   const isIndividualProfile = (cat as { slug?: string } | null)?.slug === "individual";
   const isBrandProfile = (cat as { slug?: string } | null)?.slug === "brand";
+  const isIacProfile = (cat as { slug?: string } | null)?.slug === "iac";
+  const isWkaProfile = (cat as { slug?: string } | null)?.slug === "wka";
+  const typedFieldValues =
+    (fieldValues as Array<ProfileFieldValue & { field?: CategoryField | null }>) ?? [];
+
   const doctorReviewData = isDoctorProfile
-    ? extractDoctorViewData(
-        profile as Profile,
-        ((fieldValues as Array<ProfileFieldValue & { field?: CategoryField | null }>) ?? [])
-      )
+    ? extractDoctorViewData(profile as Profile, typedFieldValues)
     : null;
   const individualReviewData = isIndividualProfile
-    ? extractIndividualViewData(
-        profile as Profile,
-        ((fieldValues as Array<ProfileFieldValue & { field?: CategoryField | null }>) ?? [])
-      )
+    ? extractIndividualViewData(profile as Profile, typedFieldValues)
     : null;
   const brandReviewData = isBrandProfile
-    ? extractBrandViewData(
-        profile as Profile,
-        ((fieldValues as Array<ProfileFieldValue & { field?: CategoryField | null }>) ?? [])
-      )
+    ? extractBrandViewData(profile as Profile, typedFieldValues)
     : null;
+  const iacReviewData = isIacProfile
+    ? extractIacViewData(profile as Profile, typedFieldValues, {
+        includeUnapprovedCustomCategory: true,
+      })
+    : null;
+  const wkaReviewData = isWkaProfile
+    ? extractWkaPublicViewData(profile as Profile, typedFieldValues, {
+        includeUnapprovedCustomCategory: true,
+      })
+    : null;
+  const wkaGuardianData = isWkaProfile
+    ? extractWkaPrivateGuardianData(typedFieldValues)
+    : null;
+
+  const rawPendingCustomField = typedFieldValues.find(
+    (fv) => fv.field?.field_key === "custom_category"
+  )?.value_text;
   const lastVerifiedDate = await getLatestProfileVerifiedDate(id, profile.verification_status);
   const editRequests = (editRequestsData as ProfileEditRequestRecord[] | null) ?? [];
   const activeEditRequest =
@@ -554,6 +574,149 @@ export default async function AdminProfileDetailPage({
                   : " · No official reference links submitted"}
               </p>
             </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {iacReviewData && (
+        <Card className="border-amber-200 bg-white">
+          <CardHeader className="border-b border-slate-100 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base text-navy-900">
+                  <Sparkles className="h-4 w-4 text-amber-600" />
+                  IAC Profile Review Summary
+                </CardTitle>
+                <CardDescription>
+                  Review creative category selection, custom category requests, repeatable entries, and profile links.
+                </CardDescription>
+              </div>
+              <Badge variant="gold">IAC</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4 pt-4 text-xs">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <p className="font-semibold uppercase tracking-wide text-slate-500">Category</p>
+                <p className="mt-1 font-medium text-navy-900">
+                  {iacReviewData.professionalCategoryDisplay}
+                </p>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <p className="font-semibold uppercase tracking-wide text-slate-500">Expertise</p>
+                <p className="mt-1 font-medium text-navy-900">
+                  {iacReviewData.areaOfExpertise || "—"}
+                </p>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <p className="font-semibold uppercase tracking-wide text-slate-500">Repeatable Counts</p>
+                <p className="mt-1 text-navy-900">
+                  Works: <strong>{iacReviewData.featuredWork.length}</strong> · Awards:{" "}
+                  <strong>{iacReviewData.achievements.length}</strong> · Media:{" "}
+                  <strong>{iacReviewData.mediaPublications.length}</strong>
+                </p>
+              </div>
+            </div>
+            {ctx.isAdmin && (
+              <AdminProfileCategoryOverride
+                profileId={id}
+                initialLabel={iacReviewData.professionalCategoryDisplay}
+                pendingCustomLabel={rawPendingCustomField || undefined}
+                options={IAC_PROFESSIONAL_CATEGORY_OPTIONS}
+              />
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {wkaReviewData && (
+        <Card className="border-emerald-200 bg-white">
+          <CardHeader className="border-b border-slate-100 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base text-navy-900">
+                  <Trophy className="h-4 w-4 text-emerald-600" />
+                  WKA Review &amp; Private Parent / Guardian Consent
+                </CardTitle>
+                <CardDescription>
+                  Confidential guardian consent record — strictly hidden from public pages, search indexes, and SEO metadata.
+                </CardDescription>
+              </div>
+              <Badge variant="success">WKA · Private Guardian Record</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4 pt-4 text-xs">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <p className="font-semibold uppercase tracking-wide text-slate-500">Category &amp; Birth Year</p>
+                <p className="mt-1 font-medium text-navy-900">
+                  {wkaReviewData.talentCategoryDisplay} · Born {wkaReviewData.birthYear || "—"}
+                </p>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <p className="font-semibold uppercase tracking-wide text-slate-500">Area of Excellence</p>
+                <p className="mt-1 font-medium text-navy-900">
+                  {wkaReviewData.areaOfExcellence || "—"}
+                </p>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <p className="font-semibold uppercase tracking-wide text-slate-500">Repeatable Counts</p>
+                <p className="mt-1 text-navy-900">
+                  Awards: <strong>{wkaReviewData.achievements.length}</strong> · Showcase:{" "}
+                  <strong>{wkaReviewData.talentShowcase.length}</strong> · Media:{" "}
+                  <strong>{wkaReviewData.mediaPublications.length}</strong>
+                </p>
+              </div>
+            </div>
+
+            {wkaGuardianData && (
+              <div className="grid gap-3 rounded-lg border border-amber-200 bg-amber-50/50 p-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <p className="font-semibold uppercase tracking-wide text-amber-900">
+                    Parent / Guardian Name
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold text-navy-900">
+                    {wkaGuardianData.guardianName || "Missing"}
+                  </p>
+                </div>
+                <div>
+                  <p className="font-semibold uppercase tracking-wide text-amber-900">Relationship</p>
+                  <p className="mt-0.5 font-medium text-navy-900">
+                    {wkaGuardianData.relationship || "—"}
+                    {wkaGuardianData.relationshipOther
+                      ? ` (${wkaGuardianData.relationshipOther})`
+                      : ""}
+                  </p>
+                </div>
+                <div>
+                  <p className="font-semibold uppercase tracking-wide text-amber-900">
+                    Guardian Contact (Private)
+                  </p>
+                  <p className="mt-0.5 font-mono text-navy-900">
+                    {wkaGuardianData.guardianEmail || "—"} · {wkaGuardianData.guardianMobile || "—"}
+                  </p>
+                </div>
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <span className="mr-4">
+                    Profile Consent:{" "}
+                    <strong>{wkaGuardianData.profileConsent ? "Granted" : "Missing"}</strong>
+                  </span>
+                  <span>
+                    Image Consent:{" "}
+                    <strong>{wkaGuardianData.imageConsent ? "Granted" : "Missing"}</strong>
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {ctx.isAdmin && (
+              <AdminProfileCategoryOverride
+                profileId={id}
+                initialLabel={wkaReviewData.talentCategoryDisplay}
+                pendingCustomLabel={rawPendingCustomField || undefined}
+                options={WKA_TALENT_CATEGORY_OPTIONS}
+              />
+            )}
           </CardContent>
         </Card>
       )}

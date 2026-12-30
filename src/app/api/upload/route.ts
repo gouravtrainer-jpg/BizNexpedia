@@ -22,7 +22,7 @@ async function getUploadDbClient() {
 const PUBLIC_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const PRIVATE_DOC_MIMES = new Set(["application/pdf", "image/jpeg", "image/png"]);
 
-const ALLOWED_PURPOSES = new Set(["logo", "cover", "gallery", "verification"]);
+const ALLOWED_PURPOSES = new Set(["logo", "cover", "gallery", "section_item", "verification"]);
 const MIME_TO_EXT: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -180,10 +180,15 @@ export async function POST(request: Request) {
     );
   }
 
-  if (isVerification) {
+  if (isVerification || purpose === "section_item") {
+    const {
+      data: { publicUrl },
+    } = admin.storage.from(bucket).getPublicUrl(storagePath);
+
     return NextResponse.json({
       bucket,
       storagePath,
+      ...(purpose === "section_item" ? { publicUrl } : {}),
       fileName: file.name,
       mimeType: file.type,
       fileSizeBytes: file.size,

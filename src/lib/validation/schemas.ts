@@ -154,6 +154,12 @@ export const profileUpsertSchema = z.object({
     .default({}),
   logoUrl: safeUrlField,
   coverUrl: safeUrlField,
+  slug: z
+    .string()
+    .trim()
+    .max(120)
+    .regex(/^[a-z0-9-]*$/, "URL slug may contain only lowercase letters, numbers, and hyphens")
+    .optional(),
   seoTitle: z.string().trim().max(120).default(""),
   seoDescription: z.string().trim().max(240).default(""),
   fieldValues: z.record(z.string(), z.unknown()).default({}),
@@ -164,6 +170,7 @@ export const profileUpsertSchema = z.object({
         section_type: z.string().trim().min(1).max(60).default("custom"),
         title: z.string().trim().min(1).max(120),
         content: z.string().trim().max(8000),
+        metadata_json: z.record(z.string(), z.unknown()).optional().default({}),
         sort_order: z.number().int().min(0).default(0),
         is_visible: z.boolean().default(true),
       })

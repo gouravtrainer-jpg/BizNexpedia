@@ -652,7 +652,7 @@ describe("Brand (BRD) Profile Enhancement", () => {
     expect(seedSql).toContain("brand_milestones");
     expect(seedSql).toContain("canonical_url");
 
-    // Preserve all 6 categories in registry
+    // Preserve all 8 categories in registry
     expect(DEFAULT_CATEGORIES.map((c) => c.slug)).toEqual([
       "individual",
       "business",
@@ -660,6 +660,8 @@ describe("Brand (BRD) Profile Enhancement", () => {
       "organisation",
       "institution",
       "doctor",
+      "iac",
+      "wka",
     ]);
 
     // Ensure extractBrandViewData tolerates minimal profile + empty fieldValues

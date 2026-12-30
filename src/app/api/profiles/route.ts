@@ -6,6 +6,13 @@ import { profileUpsertSchema } from "@/lib/validation/schemas";
 import { normalizeDoctorFieldValues } from "@/lib/profiles/doctor";
 import { normalizeIndividualFieldValues } from "@/lib/profiles/individual";
 import { normalizeBrandFieldValues } from "@/lib/profiles/brand";
+import { normalizeIacFieldValues } from "@/lib/profiles/iac";
+import { normalizeWkaFieldValues } from "@/lib/profiles/wka";
+import { normalizeSlugSegment } from "@/lib/profiles/iac-wka-shared";
+import {
+  fetchApprovedSubcategoryLabels,
+  recordPendingCustomSubcategory,
+} from "@/lib/profiles/subcategories";
 import { slugifyProfileName } from "@/lib/workflows/status-machine";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { logAuditEvent } from "@/lib/security/audit";
@@ -93,13 +100,15 @@ export async function POST(request: Request) {
     }
 
     const suffix = crypto.randomBytes(3).toString("hex");
-    const slug = slugifyProfileName(input.displayName, suffix);
+    const customSlug = input.slug ? normalizeSlugSegment(input.slug) : "";
+    const slug = customSlug || slugifyProfileName(input.displayName, suffix);
 
     const initialPaymentStatus = category.is_paid_required ? "pending" : "not_required";
     const initialSubscriptionStatus = "not_applicable";
 
     let effectiveFieldValues = input.fieldValues ?? {};
     let effectivePrimaryRole = input.primaryIndustryOrRole;
+    let pendingCustomCategory: string | undefined;
 
     if (category.slug === "doctor") {
       const normalizedDoctor = normalizeDoctorFieldValues(effectiveFieldValues);
@@ -146,6 +155,40 @@ export async function POST(request: Request) {
           (typeof effectiveFieldValues.brand_category === "string" &&
             effectiveFieldValues.brand_category) ||
           "";
+      }
+    } else if (category.slug === "iac") {
+      const approvedLabels = await fetchApprovedSubcategoryLabels(supabase, category.id);
+      const normalizedIac = normalizeIacFieldValues(effectiveFieldValues, {
+        approvedCategoryLabels: approvedLabels,
+      });
+      if (normalizedIac.error) {
+        return NextResponse.json({ error: normalizedIac.error }, { status: 400 });
+      }
+      effectiveFieldValues = normalizedIac.fieldValues;
+      pendingCustomCategory = normalizedIac.pendingCustomCategory;
+      if (!effectivePrimaryRole.trim()) {
+        const chosenCat = String(effectiveFieldValues.professional_category ?? "");
+        effectivePrimaryRole =
+          chosenCat === "Other"
+            ? String(effectiveFieldValues.approved_custom_category || "Influencer, Artist & Celebrity")
+            : chosenCat || String(effectiveFieldValues.area_of_expertise || "");
+      }
+    } else if (category.slug === "wka") {
+      const approvedLabels = await fetchApprovedSubcategoryLabels(supabase, category.id);
+      const normalizedWka = normalizeWkaFieldValues(effectiveFieldValues, {
+        approvedCategoryLabels: approvedLabels,
+      });
+      if (normalizedWka.error) {
+        return NextResponse.json({ error: normalizedWka.error }, { status: 400 });
+      }
+      effectiveFieldValues = normalizedWka.fieldValues;
+      pendingCustomCategory = normalizedWka.pendingCustomCategory;
+      if (!effectivePrimaryRole.trim()) {
+        const chosenCat = String(effectiveFieldValues.talent_category ?? "");
+        effectivePrimaryRole =
+          chosenCat === "Other"
+            ? String(effectiveFieldValues.approved_custom_category || "Wonder Kid & Young Achiever")
+            : chosenCat || String(effectiveFieldValues.area_of_excellence || "");
       }
     }
 
@@ -252,6 +295,7 @@ export async function POST(request: Request) {
           section_type: s.section_type,
           title: s.title,
           content: s.content,
+          metadata_json: s.metadata_json ?? {},
           sort_order: s.sort_order ?? idx,
           is_visible: s.is_visible,
         }))
@@ -263,6 +307,16 @@ export async function POST(request: Request) {
           { status: 500 }
         );
       }
+    }
+
+    if (pendingCustomCategory) {
+      await recordPendingCustomSubcategory({
+        client: supabase,
+        categoryId: category.id,
+        label: pendingCustomCategory,
+        userId: ctx.userId,
+        profileId: created.id,
+      });
     }
 
     // Optional server-only submission_events & audit log (requires SUPABASE_SERVICE_ROLE_KEY)
