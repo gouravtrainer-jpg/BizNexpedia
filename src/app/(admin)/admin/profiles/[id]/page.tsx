@@ -622,7 +622,7 @@ export default async function AdminProfileDetailPage({
             <p className="text-xs font-semibold uppercase tracking-wide text-royal-700">
               Staged Update Preview (Pending Reapproval — Not Public Yet)
             </p>
-            <div className="overflow-hidden rounded-xl border-2 border-royal-300 bg-white">
+            <div className="overflow-x-clip rounded-xl border-2 border-royal-300 bg-white">
               <PublicProfileView
                 profile={stagedPreviewProfile}
                 category={stagedPreviewCategory}
@@ -639,7 +639,7 @@ export default async function AdminProfileDetailPage({
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
           Current Live / Baseline Profile
         </p>
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-x-clip rounded-xl border border-slate-200 bg-white">
           <PublicProfileView
             profile={profile as Profile}
             category={cat as Category}

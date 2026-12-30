@@ -569,7 +569,7 @@ export function PublicProfileView({
       </div>
 
       {/* Sticky Section Navigation Bar */}
-      <ProfileSectionNav items={navItems} />
+      <ProfileSectionNav items={navItems} isPreview={isPreview} />
 
       {/* Main Responsive Two-Column Content Grid */}
       <div className="mx-auto mt-8 max-w-6xl px-4 sm:px-6 lg:px-8">
@@ -1862,7 +1862,13 @@ export function PublicProfileView({
           </div>
 
           {/* Sticky Right Sidebar: Profile Record & Trust + Location & Contact */}
-          <aside className="space-y-6 lg:col-span-4 lg:sticky lg:top-36 lg:self-start">
+          <aside
+            className={
+              isPreview
+                ? "space-y-6 lg:col-span-4 lg:sticky lg:top-20 lg:self-start"
+                : "space-y-6 lg:col-span-4 lg:sticky lg:top-36 lg:self-start"
+            }
+          >
             {/* Section G: Profile Record & Trust */}
             <section
               id="trust-record"

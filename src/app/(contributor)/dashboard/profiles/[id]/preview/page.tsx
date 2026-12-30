@@ -185,7 +185,7 @@ export default async function ContributorProfilePreviewPage({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-x-clip rounded-xl border border-slate-200 bg-white shadow-sm">
         <PublicProfileView
           profile={previewProfile}
           category={cat}

@@ -11,15 +11,29 @@ export interface ProfileNavItem {
 
 interface ProfileSectionNavProps {
   items: ProfileNavItem[];
+  isPreview?: boolean;
 }
 
 /**
  * Sticky horizontal navigation bar below the profile header that smoothly scrolls
  * to active profile sections and tracks reading position without clipping headings.
  */
-export function ProfileSectionNav({ items }: ProfileSectionNavProps) {
+export function ProfileSectionNav({ items, isPreview = false }: ProfileSectionNavProps) {
   const [activeId, setActiveId] = useState<string>(items[0]?.id ?? "");
+  const navContainerRef = useRef<HTMLElement | null>(null);
+  const stickyWrapperRef = useRef<HTMLDivElement | null>(null);
   const buttonRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const manualLockUntilRef = useRef<number>(0);
+
+  const stickyTopOffsetPx = isPreview ? 0 : 64;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const hashId = window.location.hash.replace(/^#/, "");
+    if (hashId && items.some((item) => item.id === hashId)) {
+      setActiveId(hashId);
+    }
+  }, [items]);
 
   useEffect(() => {
     if (items.length === 0) return;
@@ -33,8 +47,12 @@ export function ProfileSectionNav({ items }: ProfileSectionNavProps) {
 
     if (elements.length === 0) return;
 
+    const topMargin = -(stickyTopOffsetPx + 72);
     const observer = new IntersectionObserver(
       (entries) => {
+        if (Date.now() < manualLockUntilRef.current) {
+          return;
+        }
         const visible = entries
           .filter((entry) => entry.isIntersecting)
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
@@ -43,8 +61,8 @@ export function ProfileSectionNav({ items }: ProfileSectionNavProps) {
         }
       },
       {
-        rootMargin: "-140px 0px -58% 0px",
-        threshold: [0, 0.25, 0.6],
+        rootMargin: `${topMargin}px 0px -55% 0px`,
+        threshold: [0, 0.2, 0.5],
       }
     );
 
@@ -53,16 +71,22 @@ export function ProfileSectionNav({ items }: ProfileSectionNavProps) {
     }
 
     return () => observer.disconnect();
-  }, [items]);
+  }, [items, stickyTopOffsetPx]);
 
   useEffect(() => {
+    const navEl = navContainerRef.current;
     const activeEl = buttonRefs.current[activeId];
-    if (activeEl && typeof activeEl.scrollIntoView === "function") {
+    // Scroll ONLY the horizontal nav strip locally; calling scrollIntoView() on a sticky
+    // button aborts concurrent window smooth scrolling in Chromium browsers.
+    if (navEl && activeEl && typeof navEl.scrollTo === "function") {
       try {
-        activeEl.scrollIntoView({
+        const targetLeft = Math.max(
+          0,
+          activeEl.offsetLeft - navEl.clientWidth / 2 + activeEl.clientWidth / 2
+        );
+        navEl.scrollTo({
+          left: targetLeft,
           behavior: "auto",
-          inline: "center",
-          block: "nearest",
         });
       } catch {
         // Ignore in non-DOM test environments
@@ -77,13 +101,55 @@ export function ProfileSectionNav({ items }: ProfileSectionNavProps) {
     if (!target) return;
     e.preventDefault();
     setActiveId(id);
+    manualLockUntilRef.current = Date.now() + 750;
+
     const reduceMotion =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    target.scrollIntoView({
-      behavior: reduceMotion ? "auto" : "smooth",
-      block: "start",
-    });
+    const behavior: ScrollBehavior = reduceMotion ? "auto" : "smooth";
+
+    if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+      const navHeight = stickyWrapperRef.current?.getBoundingClientRect().height || 52;
+      const targetRect = target.getBoundingClientRect();
+      const topClearance = stickyTopOffsetPx + navHeight + 16;
+
+      // On desktop, the sidebar containing #contact is sticky: if #contact is already
+      // comfortably visible in the viewport, avoid jarring backward scroll and highlight it.
+      const stickyAside = target.closest("aside");
+      const asideIsSticky =
+        stickyAside &&
+        typeof window.getComputedStyle === "function" &&
+        window.getComputedStyle(stickyAside).position === "sticky";
+      const alreadyVisibleInStickyAside =
+        Boolean(asideIsSticky) &&
+        targetRect.top >= topClearance - 24 &&
+        targetRect.bottom <= window.innerHeight;
+
+      if (!alreadyVisibleInStickyAside) {
+        const desiredTop = Math.max(0, window.scrollY + targetRect.top - topClearance);
+        window.scrollTo({
+          top: desiredTop,
+          behavior,
+        });
+      }
+
+      if (typeof target.animate === "function" && !reduceMotion) {
+        target.animate(
+          [
+            { boxShadow: "0 0 0 0 rgba(212, 175, 55, 0)" },
+            { boxShadow: "0 0 0 3px rgba(212, 175, 55, 0.55)" },
+            { boxShadow: "0 0 0 0 rgba(212, 175, 55, 0)" },
+          ],
+          { duration: 900, easing: "ease-out" }
+        );
+      }
+    } else if (typeof target.scrollIntoView === "function") {
+      target.scrollIntoView({
+        behavior,
+        block: "start",
+      });
+    }
+
     if (typeof window !== "undefined" && window.history?.replaceState) {
       window.history.replaceState(null, "", `#${id}`);
     }
@@ -91,11 +157,16 @@ export function ProfileSectionNav({ items }: ProfileSectionNavProps) {
 
   return (
     <div
+      ref={stickyWrapperRef}
       data-profile-section-nav="sticky"
-      className="sticky top-16 z-30 mt-6 border-y border-slate-200/90 bg-white/95 shadow-[0_4px_16px_rgba(16,43,89,0.05)] backdrop-blur supports-[backdrop-filter]:bg-white/90"
+      className={cn(
+        "sticky z-30 mt-6 border-y border-slate-200/90 bg-white/95 shadow-[0_4px_16px_rgba(16,43,89,0.05)] backdrop-blur supports-[backdrop-filter]:bg-white/90",
+        isPreview ? "top-0" : "top-16"
+      )}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <nav
+          ref={navContainerRef}
           aria-label="Profile sections"
           className="no-scrollbar flex items-center gap-1.5 overflow-x-auto py-2.5"
         >

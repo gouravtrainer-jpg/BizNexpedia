@@ -515,5 +515,46 @@ describe("Premium Profile Discovery & Directory UI Redesign", () => {
       expect(entityHtml).toContain("Primary Services");
       expect(entityHtml).not.toContain("clinic@example.in");
     }
+
+    const previewHtml = renderToStaticMarkup(
+      React.createElement(PublicProfileView, {
+        profile: { ...baseProfile, overview: "Preview overview." },
+        category: makeCat("doctor", "Doctors", "Doctor / Medical Professional", "DOC"),
+        fieldValues: [
+          {
+            id: "fv-p1",
+            profile_id: baseProfile.id,
+            field_id: "f-p1",
+            value_text: "Cardiology",
+            value_json: null,
+            field: {
+              id: "f-p1",
+              category_id: "cat-doc",
+              field_key: "medical_specialization",
+              label: "Specialization",
+              field_type: "text",
+              placeholder: null,
+              help_text: null,
+              options_json: [],
+              validation_rules: {},
+              is_required: false,
+              is_searchable: true,
+              is_public: true,
+              section_group: "general",
+              sort_order: 1,
+            },
+          },
+        ],
+        sections: [],
+        media: [],
+        isPreview: true,
+      })
+    );
+    expect(previewHtml).toContain('data-profile-section-nav="sticky"');
+    expect(previewHtml).toContain("sticky z-30 mt-6 border-y border-slate-200/90");
+    expect(previewHtml).toContain("top-0");
+    expect(previewHtml).toContain("lg:top-20");
+    expect(previewHtml).toContain('href="#qualifications"');
+    expect(previewHtml).toContain('href="#contact"');
   });
 });
