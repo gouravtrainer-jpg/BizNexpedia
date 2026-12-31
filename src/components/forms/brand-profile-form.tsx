@@ -48,7 +48,6 @@ import {
   validateBrandSubmission,
 } from "@/lib/profiles/brand";
 import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
-import { ProfileEditRequestControls } from "@/components/dashboard/profile-edit-request-controls";
 import { CoverBannerInstructions } from "@/components/forms/cover-banner-hint";
 import { SearchableCombobox } from "@/components/ui/searchable-combobox";
 import { Badge } from "@/components/ui/badge";
@@ -167,7 +166,7 @@ export function BrandProfileForm({
   initialMedia = [],
   correctionNotes = [],
   latestEditRequest = null,
-  editRequestHistory = [],
+  editRequestHistory: _editRequestHistory = [],
   lastVerifiedDate = null,
 }: BrandProfileFormProps) {
   const router = useRouter();
@@ -872,7 +871,11 @@ export function BrandProfileForm({
         }
       }
 
-      setSuccessMsg("Brand profile draft saved.");
+      setSuccessMsg(
+        initialProfile?.editorial_status === "approved"
+          ? "Brand profile changes saved."
+          : "Brand profile draft saved."
+      );
       return savedId || profileId;
     } catch (err) {
       setErrorMsg(
@@ -1001,25 +1004,29 @@ export function BrandProfileForm({
             <>
               <Button
                 type="button"
-                variant="outline"
+                variant={initialProfile?.editorial_status === "approved" ? "royal" : "outline"}
                 onClick={() => void saveDraft()}
                 disabled={saving || submitting || Boolean(uploadingPurpose)}
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                Save Draft
+                {initialProfile?.editorial_status === "approved" ? "Save Changes" : "Save Draft"}
               </Button>
-              <Button
-                type="button"
-                onClick={() => void handleSubmitForReview()}
-                disabled={saving || submitting || Boolean(uploadingPurpose)}
-              >
-                {submitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-                Submit for Review
-              </Button>
+              {initialProfile?.editorial_status !== "approved" && (
+                <Button
+                  type="button"
+                  onClick={() => void handleSubmitForReview()}
+                  disabled={saving || submitting || Boolean(uploadingPurpose)}
+                >
+                  {submitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                  {initialProfile?.editorial_status === "changes_requested"
+                    ? "Resubmit for Review"
+                    : "Submit for Review"}
+                </Button>
+              )}
             </>
           )}
         </div>
@@ -1066,18 +1073,6 @@ export function BrandProfileForm({
             to persist inside `profile_field_values`.
           </p>
         </div>
-      )}
-
-      {/* Staged Editing Controls for Approved Profiles */}
-      {isEditing && initialProfile && (
-        <ProfileEditRequestControls
-          profileId={initialProfile.id}
-          displayName={initialProfile.display_name}
-          biznexId={initialProfile.biznex_id}
-          editorialStatus={initialProfile.editorial_status}
-          latestRequest={latestEditRequest}
-          requestHistory={editRequestHistory}
-        />
       )}
 
       {/* Admin Correction Notes */}
@@ -1142,7 +1137,7 @@ export function BrandProfileForm({
 
       {!canEdit && (
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-          This Brand profile is currently read-only during editorial review or post-approval mode. Request an Edit Pass above to make staged modifications.
+          This Brand profile is currently read-only while editorial review is active.
         </div>
       )}
 

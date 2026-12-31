@@ -290,7 +290,7 @@ describe("Profile Sharing Eligibility, URLs, Justified Biography & Cards", () =>
     expect(publishedHtml).toContain("Share Profile");
   });
 
-  it("renders ContributorProfileCard with View Profile & Share only for published profiles, and preserves missing media fallbacks & edit requests", () => {
+  it("renders ContributorProfileCard with Edit Profile directly for approved profiles, View Profile & Share only for published profiles, and removes Request Profile Edit", () => {
     const publishedHtml = renderToStaticMarkup(
       React.createElement(ContributorProfileCard, {
         profile: makeCardData(),
@@ -305,9 +305,11 @@ describe("Profile Sharing Eligibility, URLs, Justified Biography & Cards", () =>
     expect(publishedHtml).toContain("Technology Policy");
     expect(publishedHtml).toContain("Premium");
     expect(publishedHtml).toContain("Verified Profile");
+    expect(publishedHtml).toContain("Edit Profile");
     expect(publishedHtml).toContain("View Profile");
     expect(publishedHtml).toContain("/profiles/dr-ananya-deshmukh");
-    expect(publishedHtml).toContain("Request Profile Edit");
+    expect(publishedHtml).not.toContain("Request Profile Edit");
+    expect(publishedHtml).not.toContain("Editing Locked");
     expect(publishedHtml).toContain("Share");
 
     const draftNoMediaHtml = renderToStaticMarkup(
@@ -331,35 +333,14 @@ describe("Profile Sharing Eligibility, URLs, Justified Biography & Cards", () =>
     expect(draftNoMediaHtml).not.toContain("/profiles/dr-ananya-deshmukh");
     expect(draftNoMediaHtml).not.toContain("Share");
 
-    const stagedEditReq: ProfileEditRequestRecord = {
-      id: "req-1",
-      profile_id: "11111111-1111-4111-8111-111111111111",
-      contributor_id: "owner-1",
-      request_reason: "Update annual achievements",
-      requested_changes: "Overview and section 1",
-      status: "approved",
-      previous_approval_at: null,
-      reviewed_by: "admin-1",
-      reviewed_at: "2026-12-21T10:00:00Z",
-      rejection_reason: "",
-      approved_at: "2026-12-21T10:00:00Z",
-      submitted_at: null,
-      reapproved_by: null,
-      reapproved_at: null,
-      revision_id: null,
-      staged_snapshot_json: null,
-      created_at: "2026-12-21T09:00:00Z",
-      updated_at: "2026-12-21T10:00:00Z",
-    };
-
-    const stagedHtml = renderToStaticMarkup(
+    const underReviewHtml = renderToStaticMarkup(
       React.createElement(ContributorProfileCard, {
-        profile: makeCardData(),
-        latestEditReq: stagedEditReq,
+        profile: makeCardData({ editorial_status: "under_review", publication_status: "unpublished" }),
+        latestEditReq: null,
         isAccountPremium: false,
       })
     );
-    expect(stagedHtml).toContain("Edit Updated Profile");
-    expect(stagedHtml).toContain("Edit Request Approved");
+    expect(underReviewHtml).toContain("View Status");
+    expect(underReviewHtml).not.toContain("Request Profile Edit");
   });
 });

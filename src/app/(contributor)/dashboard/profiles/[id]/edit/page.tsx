@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { requireAuthenticatedUser } from "@/lib/auth/rbac";
-import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
 import { getLatestProfileVerifiedDate } from "@/lib/subscriptions/account-entitlements";
 import { createClient } from "@/lib/supabase/server";
 import { DynamicProfileEditor } from "@/components/forms/dynamic-profile-editor";
@@ -91,52 +90,12 @@ export default async function EditProfilePage({
 
   const editRequestHistory = (editRequestsData as ProfileEditRequestRecord[] | null) ?? [];
   const latestEditRequest = editRequestHistory[0] ?? null;
-  const editStatus = resolveContributorProfileEditStatus(profile.editorial_status, latestEditRequest);
   const lastVerifiedDate = await getLatestProfileVerifiedDate(id, profile.verification_status);
 
-  let effectiveProfile = profile as Profile;
-  let effectiveFieldValues = initialFieldValues;
-  let effectiveSections = (sections as ProfileSection[]) ?? [];
-  let effectiveMedia = (media as ProfileMedia[]) ?? [];
-
-  if (
-    latestEditRequest?.staged_snapshot_json &&
-    (editStatus.isStagedEdit ||
-      latestEditRequest.status === "submitted" ||
-      latestEditRequest.status === "under_review")
-  ) {
-    const snap = latestEditRequest.staged_snapshot_json;
-    effectiveProfile = {
-      ...effectiveProfile,
-      ...snap.profile,
-    };
-    effectiveFieldValues = snap.fieldValues ?? initialFieldValues;
-    effectiveSections = (snap.sections ?? []).map((s, idx) => ({
-      id: s.id || `staged-${idx}`,
-      profile_id: id,
-      section_type: s.section_type,
-      title: s.title,
-      content: s.content,
-      metadata_json: {},
-      sort_order: s.sort_order ?? idx,
-      is_visible: s.is_visible,
-    }));
-    effectiveMedia = (snap.media ?? []).map((m) => ({
-      id: m.id,
-      profile_id: id,
-      media_type: m.media_type,
-      storage_bucket: m.storage_bucket,
-      storage_path: m.storage_path,
-      public_url: m.public_url,
-      alt_text: m.alt_text,
-      caption: "",
-      sort_order: m.sort_order,
-      mime_type: m.mime_type || "image/jpeg",
-      file_size_bytes: m.file_size_bytes || 0,
-      uploaded_by: effectiveProfile.owner_user_id,
-      created_at: latestEditRequest?.created_at || effectiveProfile.created_at,
-    }));
-  }
+  const effectiveProfile = profile as Profile;
+  const effectiveFieldValues = initialFieldValues;
+  const effectiveSections = (sections as ProfileSection[]) ?? [];
+  const effectiveMedia = (media as ProfileMedia[]) ?? [];
 
   return (
     <div className="space-y-8">

@@ -15,14 +15,7 @@ import {
   fetchApprovedSubcategoryLabels,
   recordPendingCustomSubcategory,
 } from "@/lib/profiles/subcategories";
-import {
-  buildLiveProfileSnapshot,
-  getActiveProfileEditRequest,
-  mergeUpsertInputIntoSnapshot,
-  UNLOCKED_EDIT_REQUEST_STATUSES,
-} from "@/lib/profiles/edit-requests";
 import { isSupabaseConfigured } from "@/lib/utils";
-import type { ProfileEditRequestRecord, ProfileStagedSnapshot } from "@/types/database";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -130,22 +123,10 @@ export async function PATCH(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  let authorizedEditRequest: ProfileEditRequestRecord | null = null;
-  if (!ctx.isAdmin && existing.editorial_status === "approved") {
-    authorizedEditRequest = await getActiveProfileEditRequest(admin, id);
-    if (
-      !authorizedEditRequest ||
-      !UNLOCKED_EDIT_REQUEST_STATUSES.includes(authorizedEditRequest.status)
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "This approved profile is locked. Submit a Profile Edit Request and wait for Administrator authorization before editing.",
-        },
-        { status: 409 }
-      );
-    }
-  } else if (!ctx.isAdmin && !["draft", "changes_requested"].includes(existing.editorial_status)) {
+  if (
+    !ctx.isAdmin &&
+    !["draft", "changes_requested", "approved"].includes(existing.editorial_status)
+  ) {
     return NextResponse.json(
       {
         error: `Profile cannot be edited while editorial status is '${existing.editorial_status}'.`,
@@ -290,61 +271,6 @@ export async function PATCH(
     }
   }
 
-  // When editing an approved profile after Admin authorization, stage updates safely without mutating the live public profile!
-  if (authorizedEditRequest) {
-    const rawStagedMedia = (body as { stagedMedia?: unknown }).stagedMedia;
-    const baseSnapshot =
-      authorizedEditRequest.staged_snapshot_json ??
-      (await buildLiveProfileSnapshot(admin, id));
-
-    if (!baseSnapshot) {
-      return NextResponse.json({ error: "Failed to initialize staged draft." }, { status: 500 });
-    }
-
-    const sanitizedStagedMedia: ProfileStagedSnapshot["media"] | undefined = Array.isArray(
-      rawStagedMedia
-    )
-      ? rawStagedMedia
-          .filter(
-            (m): m is ProfileStagedSnapshot["media"][number] =>
-              typeof m === "object" &&
-              m !== null &&
-              typeof (m as { public_url?: unknown }).public_url === "string"
-          )
-          .slice(0, 25)
-      : undefined;
-
-    const nextSnapshot = mergeUpsertInputIntoSnapshot(baseSnapshot, {
-      ...input,
-      stagedMedia: sanitizedStagedMedia,
-    });
-
-    const { data: savedReq, error: stageErr } = await admin
-      .from("profile_edit_requests")
-      .update({ staged_snapshot_json: nextSnapshot })
-      .eq("id", authorizedEditRequest.id)
-      .eq("contributor_id", ctx.userId)
-      .in("status", UNLOCKED_EDIT_REQUEST_STATUSES)
-      .select("id")
-      .maybeSingle();
-
-    if (stageErr || !savedReq) {
-      return NextResponse.json(
-        { error: "Profile edit authorization changed or could not be saved." },
-        { status: 409 }
-      );
-    }
-
-    return NextResponse.json({
-      profile: {
-        ...existing,
-        ...nextSnapshot.profile,
-      },
-      staged: true,
-      editRequestId: authorizedEditRequest.id,
-    });
-  }
-
   const requestedSlug = input.slug ? normalizeSlugSegment(input.slug) : "";
 
   let updateQuery = admin
@@ -380,7 +306,7 @@ export async function PATCH(
   if (!ctx.isAdmin) {
     updateQuery = updateQuery
       .eq("owner_user_id", ctx.userId)
-      .in("editorial_status", ["draft", "changes_requested"]);
+      .in("editorial_status", ["draft", "changes_requested", "approved"]);
   }
 
   const { data: updated, error: updateErr } = await updateQuery.select("*").maybeSingle();

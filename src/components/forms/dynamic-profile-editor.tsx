@@ -32,7 +32,6 @@ import { BrandProfileForm } from "@/components/forms/brand-profile-form";
 import { IacProfileForm } from "@/components/forms/iac-profile-form";
 import { WkaProfileForm } from "@/components/forms/wka-profile-form";
 import { CoverBannerInstructions } from "@/components/forms/cover-banner-hint";
-import { ProfileEditRequestControls } from "@/components/dashboard/profile-edit-request-controls";
 import { SearchableCombobox } from "@/components/ui/searchable-combobox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -619,7 +618,11 @@ export function DynamicProfileEditor({
           window.history.replaceState(null, "", `/dashboard/profiles/${savedId}/edit`);
         }
       }
-      setSuccessMsg("Profile draft saved successfully.");
+      setSuccessMsg(
+        initialProfile?.editorial_status === "approved"
+          ? "Profile changes saved."
+          : "Profile draft saved successfully."
+      );
       setAutosaveStatus("Saved");
       return savedId;
     } catch (err) {
@@ -981,32 +984,32 @@ export function DynamicProfileEditor({
             <>
               <Button
                 type="button"
-                variant="outline"
+                variant={initialProfile?.editorial_status === "approved" ? "royal" : "outline"}
                 size="sm"
                 onClick={() => void saveDraft()}
                 disabled={saving || submitting}
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                {isStagedEdit ? "Save Changes" : "Save Draft"}
+                {initialProfile?.editorial_status === "approved" ? "Save Changes" : "Save Draft"}
               </Button>
-              <Button
-                type="button"
-                variant="royal"
-                size="sm"
-                onClick={handleSubmitForReview}
-                disabled={saving || submitting}
-              >
-                {submitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-                {isStagedEdit
-                  ? "Submit Updated Profile for Review"
-                  : initialProfile?.editorial_status === "changes_requested"
-                  ? "Resubmit for Review"
-                  : "Submit for Review"}
-              </Button>
+              {initialProfile?.editorial_status !== "approved" && (
+                <Button
+                  type="button"
+                  variant="royal"
+                  size="sm"
+                  onClick={handleSubmitForReview}
+                  disabled={saving || submitting}
+                >
+                  {submitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                  {initialProfile?.editorial_status === "changes_requested"
+                    ? "Resubmit for Review"
+                    : "Submit for Review"}
+                </Button>
+              )}
             </>
           )}
         </div>
@@ -1042,44 +1045,7 @@ export function DynamicProfileEditor({
         </Card>
       )}
 
-      {initialProfile?.editorial_status === "approved" && (
-        <Card className="border-slate-200 bg-white">
-          <CardContent className="space-y-3 p-5">
-            {editStatus?.isStagedEdit ? (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-900">
-                <p className="font-semibold">
-                  Your profile edit request has been approved. You can now update your profile and submit it for editorial review.
-                </p>
-                {latestEditRequest?.status === "changes_requested" &&
-                  latestEditRequest.rejection_reason && (
-                    <p className="mt-1 text-xs font-medium text-amber-900">
-                      Additional feedback: {latestEditRequest.rejection_reason}
-                    </p>
-                  )}
-                <p className="mt-1 text-xs text-emerald-800">
-                  Your existing approved public profile remains live and protected until an Administrator reviews and approves these updates.
-                </p>
-              </div>
-            ) : (
-              <div className="rounded-lg border border-blue-200 bg-blue-50 p-3.5 text-sm text-blue-900">
-                {editStatus?.message ||
-                  "This profile is currently approved. Use Request Profile Edit to request Administrator authorization."}
-              </div>
-            )}
-
-            <ProfileEditRequestControls
-              profileId={initialProfile.id}
-              displayName={initialProfile.display_name}
-              biznexId={initialProfile.biznex_id}
-              editorialStatus={initialProfile.editorial_status}
-              latestRequest={latestEditRequest}
-              requestHistory={editRequestHistory}
-            />
-          </CardContent>
-        </Card>
-      )}
-
-      {!canEdit && initialProfile?.editorial_status !== "approved" && (
+      {!canEdit && (
         <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
           This profile is currently <strong>{initialProfile?.editorial_status.replace("_", " ")}</strong>. Editing is locked while editorial review is active.
         </div>

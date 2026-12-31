@@ -20,7 +20,6 @@ import {
 } from "@/lib/india/locations";
 import { normalizeSlugSegment } from "@/lib/profiles/iac-wka-shared";
 import type { ContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
-import { ProfileEditRequestControls } from "@/components/dashboard/profile-edit-request-controls";
 import { SectionImagePicker } from "@/components/forms/section-image-picker";
 import { EditorialStatusBadge } from "@/components/shared/status-badges";
 import { Badge } from "@/components/ui/badge";
@@ -276,7 +275,7 @@ export function CreatorFormHeader(props: {
 
             <Button
               type="button"
-              variant="outline"
+              variant={props.initialProfile?.editorial_status === "approved" ? "royal" : "outline"}
               size="sm"
               disabled={!props.canEdit || props.saving || props.submitting}
               onClick={props.onSaveDraft}
@@ -286,23 +285,27 @@ export function CreatorFormHeader(props: {
               ) : (
                 <Save className="h-4 w-4" />
               )}
-              Save Draft
+              {props.initialProfile?.editorial_status === "approved" ? "Save Changes" : "Save Draft"}
             </Button>
 
-            <Button
-              type="button"
-              variant="royal"
-              size="sm"
-              disabled={!props.canEdit || props.submitting || props.saving}
-              onClick={props.onSubmitForReview}
-            >
-              {props.submitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="h-4 w-4" />
-              )}
-              Submit for Review
-            </Button>
+            {props.initialProfile?.editorial_status !== "approved" && (
+              <Button
+                type="button"
+                variant="royal"
+                size="sm"
+                disabled={!props.canEdit || props.submitting || props.saving}
+                onClick={props.onSubmitForReview}
+              >
+                {props.submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+                {props.initialProfile?.editorial_status === "changes_requested"
+                  ? "Resubmit for Review"
+                  : "Submit for Review"}
+              </Button>
+            )}
           </div>
         </div>
 
@@ -327,17 +330,6 @@ export function CreatorFormHeader(props: {
             is pending on this environment. Apply it in Supabase before saving drafts for this category.
           </div>
         </div>
-      )}
-
-      {props.initialProfile && (
-        <ProfileEditRequestControls
-          profileId={props.initialProfile.id}
-          displayName={props.initialProfile.display_name}
-          biznexId={props.initialProfile.biznex_id}
-          editorialStatus={props.initialProfile.editorial_status}
-          latestRequest={props.latestEditRequest ?? null}
-          requestHistory={props.editRequestHistory ?? []}
-        />
       )}
 
       {props.correctionNotes && props.correctionNotes.length > 0 && (

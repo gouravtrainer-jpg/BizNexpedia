@@ -41,7 +41,6 @@ import {
   validateDoctorSubmission,
 } from "@/lib/profiles/doctor";
 import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
-import { ProfileEditRequestControls } from "@/components/dashboard/profile-edit-request-controls";
 import { EditorialStatusBadge } from "@/components/shared/status-badges";
 import { Button } from "@/components/ui/button";
 import {
@@ -145,7 +144,7 @@ export function DoctorProfileForm({
   initialFieldValues = {},
   correctionNotes = [],
   latestEditRequest = null,
-  editRequestHistory = [],
+  editRequestHistory: _editRequestHistory = [],
 }: DoctorProfileFormProps) {
   const router = useRouter();
   const isEditing = Boolean(initialProfile);
@@ -523,7 +522,11 @@ export function DoctorProfileForm({
         }
       }
 
-      setSuccessMsg("Doctor profile draft saved.");
+      setSuccessMsg(
+        initialProfile?.editorial_status === "approved"
+          ? "Doctor profile changes saved."
+          : "Doctor profile draft saved."
+      );
       return savedId || profileId;
     } catch (err) {
       setErrorMsg(
@@ -661,32 +664,32 @@ export function DoctorProfileForm({
             <>
               <Button
                 type="button"
-                variant="outline"
+                variant={initialProfile?.editorial_status === "approved" ? "royal" : "outline"}
                 size="sm"
                 onClick={() => void saveDraft()}
                 disabled={saving || submitting || uploadingPhoto}
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                {isStagedEdit ? "Save Changes" : "Save Draft"}
+                {initialProfile?.editorial_status === "approved" ? "Save Changes" : "Save Draft"}
               </Button>
-              <Button
-                type="button"
-                variant="royal"
-                size="sm"
-                onClick={handleSubmitForReview}
-                disabled={saving || submitting || uploadingPhoto}
-              >
-                {submitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-                {isStagedEdit
-                  ? "Submit Updated Profile for Review"
-                  : initialProfile?.editorial_status === "changes_requested"
-                  ? "Resubmit for Review"
-                  : "Submit for Review"}
-              </Button>
+              {initialProfile?.editorial_status !== "approved" && (
+                <Button
+                  type="button"
+                  variant="royal"
+                  size="sm"
+                  onClick={handleSubmitForReview}
+                  disabled={saving || submitting || uploadingPhoto}
+                >
+                  {submitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                  {initialProfile?.editorial_status === "changes_requested"
+                    ? "Resubmit for Review"
+                    : "Submit for Review"}
+                </Button>
+              )}
             </>
           )}
         </div>
@@ -761,36 +764,7 @@ export function DoctorProfileForm({
         </Card>
       )}
 
-      {/* Post-approval Edit Authorization Controls */}
-      {initialProfile?.editorial_status === "approved" && (
-        <Card className="border-slate-200 bg-white">
-          <CardContent className="space-y-3 p-5">
-            {editStatus?.isStagedEdit ? (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-900">
-                <p className="font-semibold">
-                  Your profile edit request is approved. Update your details and submit for reapproval.
-                </p>
-              </div>
-            ) : (
-              <div className="rounded-lg border border-blue-200 bg-blue-50 p-3.5 text-sm text-blue-900">
-                {editStatus?.message ||
-                  "This profile is currently approved. Request Profile Edit for Administrator authorization."}
-              </div>
-            )}
-
-            <ProfileEditRequestControls
-              profileId={initialProfile.id}
-              displayName={initialProfile.display_name}
-              biznexId={initialProfile.biznex_id}
-              editorialStatus={initialProfile.editorial_status}
-              latestRequest={latestEditRequest}
-              requestHistory={editRequestHistory}
-            />
-          </CardContent>
-        </Card>
-      )}
-
-      {!canEdit && initialProfile?.editorial_status !== "approved" && (
+      {!canEdit && (
         <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
           This profile is currently{" "}
           <strong>{initialProfile?.editorial_status.replace("_", " ")}</strong>. Editing is locked while editorial review is active.

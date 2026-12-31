@@ -17,7 +17,6 @@ import {
   Users,
 } from "lucide-react";
 import { DeleteProfileDialog } from "@/components/dashboard/delete-profile-dialog";
-import { ProfileEditRequestControls } from "@/components/dashboard/profile-edit-request-controls";
 import { MemberAvatar } from "@/components/shared/member-avatar";
 import { ProfileShareDialog } from "@/components/shared/profile-share-dialog";
 import {
@@ -125,11 +124,7 @@ export function ContributorProfileCard({
     .filter((part) => Boolean(part && part.trim().length > 0))
     .join(", ");
 
-  const editButtonLabel = editStatus.isStagedEdit
-    ? "Edit Updated Profile"
-    : editStatus.canEdit
-    ? "Edit Profile"
-    : "View Status";
+  const editButtonLabel = editStatus.canEdit ? "Edit Profile" : "View Status";
 
   return (
     <Card className="group flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-royal-300 hover:shadow-md">
@@ -250,20 +245,6 @@ export function ContributorProfileCard({
             <PaymentStatusBadge status={profile.payment_status} />
           )}
         </div>
-
-        {/* Preserved Admin-Authorized Edit Request Controls */}
-        {profile.editorial_status === "approved" && (
-          <div className="mt-3 rounded-lg border border-slate-200/80 bg-slate-50/70 p-2.5">
-            <ProfileEditRequestControls
-              profileId={profile.id}
-              displayName={profile.display_name}
-              biznexId={profile.biznex_id}
-              editorialStatus={profile.editorial_status}
-              latestRequest={latestEditReq}
-              compact
-            />
-          </div>
-        )}
       </CardContent>
 
       {/* Footer Actions */}

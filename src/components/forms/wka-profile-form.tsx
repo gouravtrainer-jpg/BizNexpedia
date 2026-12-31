@@ -543,12 +543,12 @@ export function WkaProfileForm({
       didMountRef.current = true;
       return;
     }
-    if (!profileId || !canEdit) return;
+    if (!profileId || !canEdit || initialProfile?.editorial_status === "approved") return;
     const timer = setTimeout(() => {
       void saveDraft(true);
     }, 3000);
     return () => clearTimeout(timer);
-  }, [profileId, canEdit, saveDraft]);
+  }, [profileId, canEdit, initialProfile?.editorial_status, saveDraft]);
 
   async function ensureProfileId(): Promise<string | null> {
     if (profileId) return profileId;

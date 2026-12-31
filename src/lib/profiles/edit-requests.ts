@@ -33,11 +33,7 @@ export interface ProfileDiffItem {
 
 export interface ContributorProfileEditStatus {
   label:
-    | "Approved – Editing Locked"
-    | "Edit Request Pending"
-    | "Edit Request Approved – Editing Unlocked"
-    | "Changes Submitted – Awaiting Review"
-    | "Edit Request Rejected"
+    | "Approved – Editable"
     | "Editable Draft"
     | "Under Review – Editing Locked";
   variant: "neutral" | "royal" | "warning" | "success" | "danger";
@@ -50,7 +46,7 @@ export interface ContributorProfileEditStatus {
 
 export function resolveContributorProfileEditStatus(
   editorialStatus: EditorialStatus,
-  latestRequest?: Pick<
+  _latestRequest?: Pick<
     ProfileEditRequestRecord,
     "id" | "status" | "rejection_reason" | "approved_at" | "submitted_at" | "updated_at"
   > | null
@@ -70,93 +66,27 @@ export function resolveContributorProfileEditStatus(
     };
   }
 
-  if (editorialStatus !== "approved") {
+  if (editorialStatus === "approved") {
     return {
-      label: "Under Review – Editing Locked",
-      variant: "royal",
-      canEdit: false,
+      label: "Approved – Editable",
+      variant: "success",
+      canEdit: true,
       isStagedEdit: false,
       canRequestEdit: false,
       canSubmitUpdate: false,
-      message: `This profile is currently ${editorialStatus.replace("_", " ")}. Editing is locked while editorial review is active.`,
+      message:
+        "You can edit your profile directly. Update any section and click Save Changes.",
     };
   }
 
-  if (latestRequest) {
-    if (latestRequest.status === "pending") {
-      return {
-        label: "Edit Request Pending",
-        variant: "warning",
-        canEdit: false,
-        isStagedEdit: false,
-        canRequestEdit: false,
-        canSubmitUpdate: false,
-        message:
-          "Your edit authorization request is awaiting Administrator review. Normal editing stays locked until approved.",
-      };
-    }
-
-    if (
-      latestRequest.status === "approved" ||
-      latestRequest.status === "changes_requested"
-    ) {
-      return {
-        label: "Edit Request Approved – Editing Unlocked",
-        variant: "success",
-        canEdit: true,
-        isStagedEdit: true,
-        canRequestEdit: false,
-        canSubmitUpdate: true,
-        message:
-          latestRequest.status === "changes_requested"
-            ? `Additional changes requested: ${latestRequest.rejection_reason || "Review feedback and resubmit updated profile."}`
-            : "Your profile edit request has been approved. You can now update your profile and submit it for editorial review.",
-      };
-    }
-
-    if (
-      latestRequest.status === "submitted" ||
-      latestRequest.status === "under_review"
-    ) {
-      return {
-        label: "Changes Submitted – Awaiting Review",
-        variant: "royal",
-        canEdit: false,
-        isStagedEdit: false,
-        canRequestEdit: false,
-        canSubmitUpdate: false,
-        message:
-          "Your updated profile changes have been submitted for Admin reapproval. Editing is locked while your previous approved version stays live.",
-      };
-    }
-
-    if (
-      latestRequest.status === "rejected" ||
-      latestRequest.status === "reapproval_rejected"
-    ) {
-      return {
-        label: "Edit Request Rejected",
-        variant: "danger",
-        canEdit: false,
-        isStagedEdit: false,
-        canRequestEdit: true,
-        canSubmitUpdate: false,
-        message: latestRequest.rejection_reason
-          ? `Edit request declined (${latestRequest.rejection_reason}). Your existing approved profile remains preserved.`
-          : "Previous edit request was declined. Your existing approved profile remains preserved.",
-      };
-    }
-  }
-
   return {
-    label: "Approved – Editing Locked",
-    variant: "success",
+    label: "Under Review – Editing Locked",
+    variant: "royal",
     canEdit: false,
     isStagedEdit: false,
-    canRequestEdit: true,
+    canRequestEdit: false,
     canSubmitUpdate: false,
-    message:
-      "This profile is currently approved. Use 'Request Profile Edit' to ask an Administrator to unlock editing safely.",
+    message: `This profile is currently ${editorialStatus.replace("_", " ")}. Editing is locked while editorial review is active.`,
   };
 }
 

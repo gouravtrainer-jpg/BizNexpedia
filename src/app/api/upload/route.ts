@@ -2,10 +2,6 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUserContext } from "@/lib/auth/rbac";
-import {
-  getActiveProfileEditRequest,
-  UNLOCKED_EDIT_REQUEST_STATUSES,
-} from "@/lib/profiles/edit-requests";
 import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitlements";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { isSupabaseConfigured } from "@/lib/utils";
@@ -100,23 +96,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Profile access denied" }, { status: 403 });
   }
 
-  let stagedEditReqId: string | null = null;
-  let stagedGalleryCount: number | null = null;
-
-  if (!isVerification && !ctx.isAdmin && profile.editorial_status === "approved") {
-    const activeReq = await getActiveProfileEditRequest(admin, profileId);
-    if (!activeReq || !UNLOCKED_EDIT_REQUEST_STATUSES.includes(activeReq.status)) {
-      return NextResponse.json(
-        { error: `Media cannot be uploaded while profile editorial status is '${profile.editorial_status}'.` },
-        { status: 409 }
-      );
-    }
-    stagedEditReqId = activeReq.id;
-    const stagedMediaList = activeReq.staged_snapshot_json?.media;
-    if (Array.isArray(stagedMediaList)) {
-      stagedGalleryCount = stagedMediaList.filter((m) => m.media_type === "gallery").length;
-    }
-  } else if (!isVerification && !ctx.isAdmin && !["draft", "changes_requested"].includes(profile.editorial_status)) {
+  if (
+    !isVerification &&
+    !ctx.isAdmin &&
+    !["draft", "changes_requested", "approved"].includes(profile.editorial_status)
+  ) {
     return NextResponse.json(
       { error: `Media cannot be uploaded while profile editorial status is '${profile.editorial_status}'.` },
       { status: 409 }
@@ -140,15 +124,12 @@ export async function POST(request: Request) {
       );
     }
 
-    let currentGalleryCount = stagedGalleryCount;
-    if (currentGalleryCount === null) {
-      const { count: existingGalleryCount } = await admin
-        .from("profile_media")
-        .select("id", { count: "exact", head: true })
-        .eq("profile_id", profileId)
-        .eq("media_type", "gallery");
-      currentGalleryCount = existingGalleryCount ?? 0;
-    }
+    const { count: existingGalleryCount } = await admin
+      .from("profile_media")
+      .select("id", { count: "exact", head: true })
+      .eq("profile_id", profileId)
+      .eq("media_type", "gallery");
+    const currentGalleryCount = existingGalleryCount ?? 0;
 
     if (currentGalleryCount >= entitlement.maxGalleryImages) {
       return NextResponse.json(
@@ -195,40 +176,13 @@ export async function POST(request: Request) {
     });
   }
 
-  // When uploading during an authorized post-approval staged edit, NEVER overwrite live profile_media or live profiles!
-  if (stagedEditReqId) {
-    const {
-      data: { publicUrl },
-    } = admin.storage.from(bucket).getPublicUrl(storagePath);
-    const mediaType = purpose === "logo" || purpose === "cover" ? purpose : "gallery";
-
-    return NextResponse.json({
-      bucket,
-      storagePath,
-      publicUrl,
-      staged: true,
-      media: {
-        id: crypto.randomUUID(),
-        profile_id: profileId,
-        media_type: mediaType,
-        storage_bucket: bucket,
-        storage_path: storagePath,
-        public_url: publicUrl,
-        alt_text: file.name,
-        sort_order: stagedGalleryCount ?? 0,
-        mime_type: file.type,
-        file_size_bytes: file.size,
-      },
-    });
-  }
-
   if (!isVerification && !ctx.isAdmin) {
     const { data: lockedProfile } = await admin
       .from("profiles")
       .update({ updated_at: new Date().toISOString() })
       .eq("id", profileId)
       .eq("owner_user_id", ctx.userId)
-      .in("editorial_status", ["draft", "changes_requested"])
+      .in("editorial_status", ["draft", "changes_requested", "approved"])
       .is("deleted_at", null)
       .select("id")
       .maybeSingle();
@@ -323,7 +277,10 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Profile access denied" }, { status: 403 });
   }
 
-  if (!ctx.isAdmin && !["draft", "changes_requested"].includes(profile.editorial_status)) {
+  if (
+    !ctx.isAdmin &&
+    !["draft", "changes_requested", "approved"].includes(profile.editorial_status)
+  ) {
     return NextResponse.json(
       { error: `Media cannot be deleted while profile editorial status is '${profile.editorial_status}'.` },
       { status: 409 }
