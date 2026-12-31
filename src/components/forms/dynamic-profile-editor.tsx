@@ -25,7 +25,9 @@ import {
   isIndiaCountry,
 } from "@/lib/india/locations";
 import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
+import { validateRawProfileImageFile } from "@/lib/media/image-crop";
 import { getCategoryMetaBySlug } from "@/lib/data/categories";
+import { ProfileImageCropModal } from "@/components/shared/profile-image-crop-modal";
 import { DoctorProfileForm } from "@/components/forms/doctor-profile-form";
 import { IndividualProfileForm } from "@/components/forms/individual-profile-form";
 import { BrandProfileForm } from "@/components/forms/brand-profile-form";
@@ -159,6 +161,7 @@ export function DynamicProfileEditor({
     initialMedia.filter((m) => m.media_type === "gallery")
   );
   const [pendingLogo, setPendingLogo] = useState<{ file: File; previewUrl: string } | null>(null);
+  const [logoCropFile, setLogoCropFile] = useState<File | null>(null);
   const [pendingCover, setPendingCover] = useState<{ file: File; previewUrl: string } | null>(null);
   const [pendingGallery, setPendingGallery] = useState<
     Array<{ localId: string; file: File; previewUrl: string }>
@@ -681,11 +684,10 @@ export function DynamicProfileEditor({
     }
   }
 
-  async function handleMediaUpload(
-    file: File | undefined,
+  async function processMediaUpload(
+    file: File,
     purpose: "logo" | "cover" | "gallery"
   ) {
-    if (!file) return;
     setErrorMsg(null);
     setMediaError(null);
     setMediaSuccess(null);
@@ -715,7 +717,7 @@ export function DynamicProfileEditor({
         if (pendingLogo) URL.revokeObjectURL(pendingLogo.previewUrl);
         setPendingLogo({ file, previewUrl });
         setLogoPreviewBroken(false);
-        setMediaSuccess("Logo image staged. It will upload automatically when you click Save Draft.");
+        setMediaSuccess("Cropped logo image staged. It will upload automatically when you click Save Draft.");
       } else if (purpose === "cover") {
         if (pendingCover) URL.revokeObjectURL(pendingCover.previewUrl);
         setPendingCover({ file, previewUrl });
@@ -741,7 +743,7 @@ export function DynamicProfileEditor({
         }
         setLogoUrl(String(data.publicUrl ?? ""));
         setLogoPreviewBroken(false);
-        setMediaSuccess("Profile logo uploaded and saved.");
+        setMediaSuccess("Cropped profile logo uploaded and saved.");
       } else if (purpose === "cover") {
         if (pendingCover) {
           URL.revokeObjectURL(pendingCover.previewUrl);
@@ -763,6 +765,28 @@ export function DynamicProfileEditor({
     } finally {
       setUploadingPurpose(null);
     }
+  }
+
+  async function handleMediaUpload(
+    file: File | undefined,
+    purpose: "logo" | "cover" | "gallery"
+  ) {
+    if (!file) return;
+    setErrorMsg(null);
+    setMediaError(null);
+    setMediaSuccess(null);
+
+    if (purpose === "logo") {
+      const rawErr = validateRawProfileImageFile(file);
+      if (rawErr) {
+        setMediaError(rawErr);
+        return;
+      }
+      setLogoCropFile(file);
+      return;
+    }
+
+    await processMediaUpload(file, purpose);
   }
 
   async function handleRemoveLogo() {
@@ -1940,6 +1964,19 @@ export function DynamicProfileEditor({
           </div>
         </CardContent>
       </Card>
+
+      <ProfileImageCropModal
+        open={Boolean(logoCropFile)}
+        file={logoCropFile}
+        cropShape="rounded-square"
+        title="Crop Profile Photo / Logo"
+        description="Reposition and zoom to frame how your profile image appears across cards and detail pages."
+        onCancel={() => setLogoCropFile(null)}
+        onApply={(croppedFile) => {
+          setLogoCropFile(null);
+          void processMediaUpload(croppedFile, "logo");
+        }}
+      />
     </div>
   );
 }

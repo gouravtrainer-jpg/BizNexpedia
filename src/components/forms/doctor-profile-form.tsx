@@ -41,6 +41,8 @@ import {
   validateDoctorSubmission,
 } from "@/lib/profiles/doctor";
 import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
+import { validateRawProfileImageFile } from "@/lib/media/image-crop";
+import { ProfileImageCropModal } from "@/components/shared/profile-image-crop-modal";
 import { EditorialStatusBadge } from "@/components/shared/status-badges";
 import { Button } from "@/components/ui/button";
 import {
@@ -160,6 +162,7 @@ export function DoctorProfileForm({
   const [professionalTitle, setProfessionalTitle] = useState(initialProfile?.tagline ?? "");
   const [logoUrl, setLogoUrl] = useState(initialProfile?.logo_url ?? "");
   const [pendingLogo, setPendingLogo] = useState<{ file: File; previewUrl: string } | null>(null);
+  const [photoCropFile, setPhotoCropFile] = useState<File | null>(null);
   const [logoPreviewBroken, setLogoPreviewBroken] = useState(false);
   const [city, setCity] = useState(initialProfile?.city ?? "");
   const [state, setState] = useState(initialProfile?.state ?? "Maharashtra");
@@ -304,7 +307,6 @@ export function DoctorProfileForm({
     ? resolveContributorProfileEditStatus(initialProfile.editorial_status, latestEditRequest)
     : null;
   const canEdit = !initialProfile || Boolean(editStatus?.canEdit);
-  const isStagedEdit = Boolean(editStatus?.isStagedEdit);
 
   function buildDoctorFieldValues() {
     return {
@@ -390,8 +392,21 @@ export function DoctorProfileForm({
     return String(parsed.data.publicUrl ?? "");
   }
 
-  async function handlePhotoSelected(file: File | undefined) {
+  function handlePhotoSelected(file: File | undefined) {
     if (!file) return;
+    setMediaError(null);
+    setMediaSuccess(null);
+
+    const err = validateRawProfileImageFile(file);
+    if (err) {
+      setMediaError(err);
+      return;
+    }
+
+    setPhotoCropFile(file);
+  }
+
+  async function processCroppedDoctorPhoto(file: File) {
     setMediaError(null);
     setMediaSuccess(null);
 
@@ -410,7 +425,7 @@ export function DoctorProfileForm({
       if (pendingLogo) URL.revokeObjectURL(pendingLogo.previewUrl);
       setPendingLogo({ file, previewUrl: URL.createObjectURL(file) });
       setLogoPreviewBroken(false);
-      setMediaSuccess("Profile photo staged. It will upload automatically when you save the draft.");
+      setMediaSuccess("Cropped profile photo staged. It will upload automatically when you save the draft.");
       return;
     }
 
@@ -423,7 +438,7 @@ export function DoctorProfileForm({
       }
       setLogoUrl(publicUrl);
       setLogoPreviewBroken(false);
-      setMediaSuccess("Profile photo uploaded.");
+      setMediaSuccess("Cropped profile photo uploaded.");
     } catch (uploadErr) {
       setMediaError(
         uploadErr instanceof Error ? uploadErr.message : "Failed to upload photo."
@@ -878,7 +893,7 @@ export function DoctorProfileForm({
                     disabled={!canEdit || uploadingPhoto}
                     className="hidden"
                     onChange={(e) => {
-                      void handlePhotoSelected(e.target.files?.[0]);
+                      handlePhotoSelected(e.target.files?.[0]);
                       e.target.value = "";
                     }}
                   />
@@ -1523,35 +1538,48 @@ export function DoctorProfileForm({
               <>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant={initialProfile?.editorial_status === "approved" ? "royal" : "outline"}
                   onClick={() => void saveDraft()}
                   disabled={saving || submitting || uploadingPhoto}
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  {isStagedEdit ? "Save Changes" : "Save Draft"}
+                  {initialProfile?.editorial_status === "approved" ? "Save Changes" : "Save Draft"}
                 </Button>
-                <Button
-                  type="button"
-                  variant="royal"
-                  onClick={handleSubmitForReview}
-                  disabled={saving || submitting || uploadingPhoto}
-                >
-                  {submitting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Send className="h-4 w-4" />
-                  )}
-                  {isStagedEdit
-                    ? "Submit Updated Profile for Review"
-                    : initialProfile?.editorial_status === "changes_requested"
-                    ? "Resubmit for Review"
-                    : "Submit for Review"}
-                </Button>
+                {initialProfile?.editorial_status !== "approved" && (
+                  <Button
+                    type="button"
+                    variant="royal"
+                    onClick={handleSubmitForReview}
+                    disabled={saving || submitting || uploadingPhoto}
+                  >
+                    {submitting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )}
+                    {initialProfile?.editorial_status === "changes_requested"
+                      ? "Resubmit for Review"
+                      : "Submit for Review"}
+                  </Button>
+                )}
               </>
             )}
           </div>
         </CardContent>
       </Card>
+
+      <ProfileImageCropModal
+        open={Boolean(photoCropFile)}
+        file={photoCropFile}
+        cropShape="rounded-square"
+        title="Crop Doctor Profile Photo"
+        description="Reposition and zoom your photo to fit your Doctor profile frame."
+        onCancel={() => setPhotoCropFile(null)}
+        onApply={(croppedFile) => {
+          setPhotoCropFile(null);
+          void processCroppedDoctorPhoto(croppedFile);
+        }}
+      />
     </div>
   );
 }

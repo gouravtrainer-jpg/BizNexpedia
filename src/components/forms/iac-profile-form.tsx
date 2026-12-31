@@ -31,7 +31,9 @@ import {
   sanitizeMediaPublications,
 } from "@/lib/profiles/iac-wka-shared";
 import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
+import { validateRawProfileImageFile } from "@/lib/media/image-crop";
 import { CoverBannerInstructions } from "@/components/forms/cover-banner-hint";
+import { ProfileImageCropModal } from "@/components/shared/profile-image-crop-modal";
 import {
   AdditionalInfoSectionsCard,
   CreatorFormHeader,
@@ -137,6 +139,7 @@ export function IacProfileForm({
   const [logoUrl, setLogoUrl] = useState(initialProfile?.logo_url ?? "");
   const [coverUrl, setCoverUrl] = useState(initialProfile?.cover_url ?? "");
   const [pendingLogo, setPendingLogo] = useState<{ file: File; previewUrl: string } | null>(null);
+  const [logoCropFile, setLogoCropFile] = useState<File | null>(null);
   const [pendingCover, setPendingCover] = useState<{ file: File; previewUrl: string } | null>(null);
   const [uploadingPurpose, setUploadingPurpose] = useState<"logo" | "cover" | null>(null);
 
@@ -516,11 +519,7 @@ export function IacProfileForm({
     return saveDraft(false);
   }
 
-  async function handlePrimaryMediaPick(
-    file: File | undefined,
-    purpose: "logo" | "cover"
-  ) {
-    if (!file || !canEdit) return;
+  async function processPrimaryMediaUpload(file: File, purpose: "logo" | "cover") {
     const fileErr = validateProfileImageFile(file);
     if (fileErr) {
       setErrorMsg(fileErr);
@@ -531,12 +530,18 @@ export function IacProfileForm({
     if (!profileId) {
       const previewUrl = URL.createObjectURL(file);
       if (purpose === "logo") {
-        setPendingLogo({ file, previewUrl });
+        setPendingLogo((prev) => {
+          if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+          return { file, previewUrl };
+        });
       } else {
-        setPendingCover({ file, previewUrl });
+        setPendingCover((prev) => {
+          if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+          return { file, previewUrl };
+        });
       }
       setSuccessMsg(
-        `${purpose === "logo" ? "Profile photo" : "Cover image"} staged and will upload when you save the draft.`
+        `${purpose === "logo" ? "Cropped profile photo" : "Cover image"} staged and will upload when you save.`
       );
       return;
     }
@@ -547,13 +552,30 @@ export function IacProfileForm({
       if (uploadedUrl) {
         if (purpose === "logo") setLogoUrl(uploadedUrl);
         else setCoverUrl(uploadedUrl);
-        setSuccessMsg(`${purpose === "logo" ? "Profile photo" : "Cover image"} uploaded.`);
+        setSuccessMsg(`${purpose === "logo" ? "Cropped profile photo" : "Cover image"} uploaded.`);
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Upload failed.");
     } finally {
       setUploadingPurpose(null);
     }
+  }
+
+  async function handlePrimaryMediaPick(
+    file: File | undefined,
+    purpose: "logo" | "cover"
+  ) {
+    if (!file || !canEdit) return;
+    if (purpose === "logo") {
+      const rawErr = validateRawProfileImageFile(file);
+      if (rawErr) {
+        setErrorMsg(rawErr);
+        return;
+      }
+      setLogoCropFile(file);
+      return;
+    }
+    await processPrimaryMediaUpload(file, purpose);
   }
 
   async function handlePreview() {
@@ -1549,6 +1571,19 @@ export function IacProfileForm({
         onToggleDeclaration={setDeclarationAccepted}
         onSaveDraft={() => void saveDraft(false)}
         onSubmitForReview={() => void handleSubmitForReview()}
+      />
+
+      <ProfileImageCropModal
+        open={Boolean(logoCropFile)}
+        file={logoCropFile}
+        cropShape="rounded-square"
+        title="Crop Profile Photo"
+        description="Reposition and zoom your photo to fit your IAC profile frame."
+        onCancel={() => setLogoCropFile(null)}
+        onApply={(croppedFile) => {
+          setLogoCropFile(null);
+          void processPrimaryMediaUpload(croppedFile, "logo");
+        }}
       />
     </div>
   );

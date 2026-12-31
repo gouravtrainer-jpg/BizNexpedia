@@ -47,7 +47,9 @@ import {
   validateIndividualSubmission,
 } from "@/lib/profiles/individual";
 import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
+import { validateRawProfileImageFile } from "@/lib/media/image-crop";
 import { CoverBannerInstructions } from "@/components/forms/cover-banner-hint";
+import { ProfileImageCropModal } from "@/components/shared/profile-image-crop-modal";
 import { SearchableCombobox } from "@/components/ui/searchable-combobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -574,6 +576,7 @@ export function IndividualProfileForm({
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const [logoCropFile, setLogoCropFile] = useState<File | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
@@ -741,8 +744,7 @@ export function IndividualProfileForm({
     };
   }
 
-  async function handleMediaSelected(file: File | undefined, purpose: "logo" | "cover" | "gallery") {
-    if (!file) return;
+  async function processMediaSelected(file: File, purpose: "logo" | "cover" | "gallery") {
     setMediaError(null);
     setMediaSuccess(null);
 
@@ -763,7 +765,7 @@ export function IndividualProfileForm({
         if (pendingLogo) URL.revokeObjectURL(pendingLogo.previewUrl);
         setPendingLogo({ file, previewUrl });
         setLogoPreviewBroken(false);
-        setMediaSuccess("Profile photo staged. It will upload automatically when you save the draft.");
+        setMediaSuccess("Cropped profile photo staged. It will upload automatically when you save the draft.");
       } else if (purpose === "cover") {
         if (pendingCover) URL.revokeObjectURL(pendingCover.previewUrl);
         setPendingCover({ file, previewUrl });
@@ -786,7 +788,7 @@ export function IndividualProfileForm({
         setPendingLogo(null);
         setLogoUrl(String(data.publicUrl ?? ""));
         setLogoPreviewBroken(false);
-        setMediaSuccess("Profile photo uploaded.");
+        setMediaSuccess("Cropped profile photo uploaded.");
       } else if (purpose === "cover") {
         if (pendingCover) URL.revokeObjectURL(pendingCover.previewUrl);
         setPendingCover(null);
@@ -801,6 +803,24 @@ export function IndividualProfileForm({
     } finally {
       setUploadingPurpose(null);
     }
+  }
+
+  async function handleMediaSelected(file: File | undefined, purpose: "logo" | "cover" | "gallery") {
+    if (!file) return;
+    setMediaError(null);
+    setMediaSuccess(null);
+
+    if (purpose === "logo") {
+      const rawErr = validateRawProfileImageFile(file);
+      if (rawErr) {
+        setMediaError(rawErr);
+        return;
+      }
+      setLogoCropFile(file);
+      return;
+    }
+
+    await processMediaSelected(file, purpose);
   }
 
   async function handleDeleteGalleryItem(mediaId: string) {
@@ -2960,35 +2980,48 @@ export function IndividualProfileForm({
               <>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant={initialProfile?.editorial_status === "approved" ? "royal" : "outline"}
                   onClick={() => void saveDraft()}
                   disabled={saving || submitting || Boolean(uploadingPurpose)}
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  {isStagedEdit ? "Save Changes" : "Save Draft"}
+                  {initialProfile?.editorial_status === "approved" ? "Save Changes" : "Save Draft"}
                 </Button>
-                <Button
-                  type="button"
-                  variant="royal"
-                  onClick={handleSubmitForReview}
-                  disabled={saving || submitting || Boolean(uploadingPurpose)}
-                >
-                  {submitting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Send className="h-4 w-4" />
-                  )}
-                  {isStagedEdit
-                    ? "Submit Updated Profile for Review"
-                    : initialProfile?.editorial_status === "changes_requested"
-                    ? "Resubmit for Review"
-                    : "Submit for Review"}
-                </Button>
+                {initialProfile?.editorial_status !== "approved" && (
+                  <Button
+                    type="button"
+                    variant="royal"
+                    onClick={handleSubmitForReview}
+                    disabled={saving || submitting || Boolean(uploadingPurpose)}
+                  >
+                    {submitting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )}
+                    {initialProfile?.editorial_status === "changes_requested"
+                      ? "Resubmit for Review"
+                      : "Submit for Review"}
+                  </Button>
+                )}
               </>
             )}
           </div>
         </CardContent>
       </Card>
+
+      <ProfileImageCropModal
+        open={Boolean(logoCropFile)}
+        file={logoCropFile}
+        cropShape="rounded-square"
+        title="Crop Individual Profile Photo"
+        description="Reposition and zoom your photo to frame how it appears across cards and profile pages."
+        onCancel={() => setLogoCropFile(null)}
+        onApply={(croppedFile) => {
+          setLogoCropFile(null);
+          void processMediaSelected(croppedFile, "logo");
+        }}
+      />
     </div>
   );
 }

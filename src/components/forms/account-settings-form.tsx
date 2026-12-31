@@ -15,7 +15,9 @@ import {
   UserCheck,
 } from "lucide-react";
 import { PHONE_COUNTRY_CODES, formatIstDateTime } from "@/lib/india/constants";
+import { validateRawProfileImageFile } from "@/lib/media/image-crop";
 import { MemberAvatar } from "@/components/shared/member-avatar";
+import { ProfileImageCropModal } from "@/components/shared/profile-image-crop-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -55,6 +57,7 @@ export function AccountSettingsForm({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [avatarUrl, setAvatarUrl] = useState<string | null>(initialAvatarUrl);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const [avatarBusy, setAvatarBusy] = useState<"uploading" | "removing" | null>(null);
   const [avatarErr, setAvatarErr] = useState<string | null>(null);
   const [avatarOk, setAvatarOk] = useState<string | null>(null);
@@ -85,7 +88,7 @@ export function AccountSettingsForm({
     );
   }
 
-  async function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+  function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
@@ -93,19 +96,33 @@ export function AccountSettingsForm({
     setAvatarErr(null);
     setAvatarOk(null);
 
-    if (!ALLOWED_TYPES.has(file.type)) {
+    const validationErr = validateRawProfileImageFile(file);
+    if (validationErr) {
+      setAvatarErr(validationErr);
+      return;
+    }
+
+    setCropFile(file);
+  }
+
+  async function handleCroppedAvatarApply(croppedFile: File) {
+    setCropFile(null);
+    setAvatarErr(null);
+    setAvatarOk(null);
+
+    if (!ALLOWED_TYPES.has(croppedFile.type)) {
       setAvatarErr("Unsupported image format. Choose PNG, JPEG, or WebP.");
       return;
     }
-    if (file.size <= 0 || file.size > MAX_BYTES) {
-      setAvatarErr("Profile photo must be under 5 MB.");
+    if (croppedFile.size <= 0 || croppedFile.size > MAX_BYTES) {
+      setAvatarErr("Cropped profile photo must be under 5 MB.");
       return;
     }
 
     setAvatarBusy("uploading");
     try {
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", croppedFile);
 
       const res = await fetch("/api/account/avatar", {
         method: "POST",
@@ -118,7 +135,7 @@ export function AccountSettingsForm({
       }
       const nextUrl = (data.avatarUrl as string) || null;
       setAvatarUrl(nextUrl);
-      setAvatarOk("Profile photo updated across your account.");
+      setAvatarOk("Profile photo cropped and updated across your account.");
       broadcastAvatarUpdate(nextUrl, fullName);
       router.refresh();
     } catch {
@@ -509,6 +526,16 @@ export function AccountSettingsForm({
           </CardContent>
         </Card>
       </div>
+
+      <ProfileImageCropModal
+        open={Boolean(cropFile)}
+        file={cropFile}
+        cropShape={initialAccountType === "business" ? "rounded-square" : "circle"}
+        title="Crop Account Profile Picture"
+        description="Adjust zoom and framing before updating your BizNexpedia account avatar."
+        onCancel={() => setCropFile(null)}
+        onApply={(croppedFile) => void handleCroppedAvatarApply(croppedFile)}
+      />
     </div>
   );
 }

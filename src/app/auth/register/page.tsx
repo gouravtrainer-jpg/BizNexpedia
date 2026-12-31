@@ -1,20 +1,23 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
+  Camera,
   CheckCircle2,
   Eye,
   EyeOff,
   Loader2,
   MailCheck,
   RefreshCw,
+  Trash2,
 } from "lucide-react";
 import { sanitizeAuthRedirectPath } from "@/lib/auth/oauth";
+import { validateRawProfileImageFile } from "@/lib/media/image-crop";
 import { registerFormSchema } from "@/lib/validation/schemas";
 import { PHONE_COUNTRY_CODES } from "@/lib/india/constants";
 import {
@@ -22,6 +25,8 @@ import {
   OrContinueWithDivider,
 } from "@/components/auth/google-oauth-button";
 import { BrandLogo } from "@/components/shared/brand-logo";
+import { MemberAvatar } from "@/components/shared/member-avatar";
+import { ProfileImageCropModal } from "@/components/shared/profile-image-crop-modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -50,6 +55,13 @@ function RegisterFormInner() {
   const [oauthPending, setOauthPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const [avatarCropCandidate, setAvatarCropCandidate] = useState<File | null>(null);
+  const [avatarPickError, setAvatarPickError] = useState<string | null>(null);
+  const [pendingAvatar, setPendingAvatar] = useState<{
+    file: File;
+    previewUrl: string;
+  } | null>(null);
 
   const {
     register,
@@ -92,6 +104,60 @@ function RegisterFormInner() {
     return () => clearInterval(timer);
   }, [resendCooldown]);
 
+  useEffect(() => {
+    return () => {
+      if (pendingAvatar?.previewUrl) {
+        URL.revokeObjectURL(pendingAvatar.previewUrl);
+      }
+    };
+  }, [pendingAvatar]);
+
+  function handleAvatarFilePick(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    e.target.value = "";
+    if (!picked) return;
+    setAvatarPickError(null);
+    const err = validateRawProfileImageFile(picked);
+    if (err) {
+      setAvatarPickError(err);
+      return;
+    }
+    setAvatarCropCandidate(picked);
+  }
+
+  function handleAvatarCropApply(croppedFile: File) {
+    setAvatarCropCandidate(null);
+    setAvatarPickError(null);
+    const previewUrl = URL.createObjectURL(croppedFile);
+    setPendingAvatar((prev) => {
+      if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+      return { file: croppedFile, previewUrl };
+    });
+  }
+
+  function handleClearPendingAvatar() {
+    setAvatarPickError(null);
+    setPendingAvatar((prev) => {
+      if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+      return null;
+    });
+  }
+
+  async function uploadPendingRegistrationAvatar() {
+    if (!pendingAvatar?.file) return;
+    try {
+      const fd = new FormData();
+      fd.append("file", pendingAvatar.file);
+      await fetch("/api/account/avatar", {
+        method: "POST",
+        credentials: "same-origin",
+        body: fd,
+      });
+    } catch {
+      // Non-fatal: account creation succeeds cleanly even if avatar upload fails
+    }
+  }
+
   async function onSubmit(values: RegisterFormValues) {
     if (oauthPending) return;
     setServerError(null);
@@ -114,6 +180,7 @@ function RegisterFormInner() {
       }
 
       if (data.requiresEmailOtp === false) {
+        await uploadPendingRegistrationAvatar();
         router.push(data.redirectTo || "/dashboard");
         router.refresh();
         return;
@@ -158,6 +225,7 @@ function RegisterFormInner() {
         return;
       }
 
+      await uploadPendingRegistrationAvatar();
       router.push((data.redirectTo as string) || "/dashboard");
       router.refresh();
     } catch {
@@ -358,6 +426,56 @@ function RegisterFormInner() {
                 </div>
 
                 <div className="space-y-1.5">
+                  <Label>Profile Picture (Optional)</Label>
+                  <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
+                    <MemberAvatar
+                      src={pendingAvatar?.previewUrl}
+                      name={watch("fullName")}
+                      accountType={selectedAccountType}
+                      size="md"
+                      shape={selectedAccountType === "business" ? "rounded" : "circle"}
+                    />
+                    <div className="flex flex-1 flex-wrap items-center gap-2">
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        disabled={isBusy}
+                        onChange={handleAvatarFilePick}
+                        className="hidden"
+                        aria-label="Choose registration profile picture"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => avatarInputRef.current?.click()}
+                      >
+                        <Camera className="h-3.5 w-3.5" />
+                        {pendingAvatar ? "Change Photo" : "Upload & Crop"}
+                      </Button>
+                      {pendingAvatar && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={handleClearPendingAvatar}
+                          aria-label="Remove selected registration photo"
+                          className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  {avatarPickError && (
+                    <p className="text-xs text-red-600">{avatarPickError}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
                   <Label htmlFor="fullName">Full Name</Label>
                   <Input
                     id="fullName"
@@ -520,6 +638,15 @@ function RegisterFormInner() {
           )}
         </CardContent>
       </Card>
+      <ProfileImageCropModal
+        open={Boolean(avatarCropCandidate)}
+        file={avatarCropCandidate}
+        cropShape={selectedAccountType === "business" ? "rounded-square" : "circle"}
+        title="Crop Your Profile Picture"
+        description="Reposition and zoom your photo before creating your BizNexpedia account."
+        onCancel={() => setAvatarCropCandidate(null)}
+        onApply={handleAvatarCropApply}
+      />
     </main>
   );
 }

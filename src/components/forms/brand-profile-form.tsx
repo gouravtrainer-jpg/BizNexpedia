@@ -48,7 +48,9 @@ import {
   validateBrandSubmission,
 } from "@/lib/profiles/brand";
 import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
+import { validateRawProfileImageFile } from "@/lib/media/image-crop";
 import { CoverBannerInstructions } from "@/components/forms/cover-banner-hint";
+import { ProfileImageCropModal } from "@/components/shared/profile-image-crop-modal";
 import { SearchableCombobox } from "@/components/ui/searchable-combobox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -489,6 +491,7 @@ export function BrandProfileForm({
     : null;
   const isStagedEdit = Boolean(editStatus?.isStagedEdit);
   const canEdit = !initialProfile || Boolean(editStatus?.canEdit);
+  const [logoCropFile, setLogoCropFile] = useState<File | null>(null);
 
   const knownLegacyExtraChannels = useMemo(
     () =>
@@ -650,8 +653,7 @@ export function BrandProfileForm({
     };
   }
 
-  async function handleMediaSelected(file: File | undefined, purpose: "logo" | "cover" | "gallery") {
-    if (!file) return;
+  async function processMediaSelected(file: File, purpose: "logo" | "cover" | "gallery") {
     setMediaError(null);
     setMediaSuccess(null);
 
@@ -672,7 +674,7 @@ export function BrandProfileForm({
         if (pendingLogo) URL.revokeObjectURL(pendingLogo.previewUrl);
         setPendingLogo({ file, previewUrl });
         setLogoPreviewBroken(false);
-        setMediaSuccess("Brand logo staged. It will upload automatically when you save the draft.");
+        setMediaSuccess("Cropped brand logo staged. It will upload automatically when you save the draft.");
       } else if (purpose === "cover") {
         if (pendingCover) URL.revokeObjectURL(pendingCover.previewUrl);
         setPendingCover({ file, previewUrl });
@@ -695,7 +697,7 @@ export function BrandProfileForm({
         setPendingLogo(null);
         setLogoUrl(String(data.publicUrl ?? ""));
         setLogoPreviewBroken(false);
-        setMediaSuccess("Brand logo uploaded.");
+        setMediaSuccess("Cropped brand logo uploaded.");
       } else if (purpose === "cover") {
         if (pendingCover) URL.revokeObjectURL(pendingCover.previewUrl);
         setPendingCover(null);
@@ -710,6 +712,24 @@ export function BrandProfileForm({
     } finally {
       setUploadingPurpose(null);
     }
+  }
+
+  async function handleMediaSelected(file: File | undefined, purpose: "logo" | "cover" | "gallery") {
+    if (!file) return;
+    setMediaError(null);
+    setMediaSuccess(null);
+
+    if (purpose === "logo") {
+      const rawErr = validateRawProfileImageFile(file);
+      if (rawErr) {
+        setMediaError(rawErr);
+        return;
+      }
+      setLogoCropFile(file);
+      return;
+    }
+
+    await processMediaSelected(file, purpose);
   }
 
   async function handleClearPrimaryImage(purpose: "logo" | "cover") {
@@ -3846,27 +3866,44 @@ export function BrandProfileForm({
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant={initialProfile?.editorial_status === "approved" ? "royal" : "outline"}
             onClick={() => void saveDraft()}
             disabled={saving || submitting || Boolean(uploadingPurpose)}
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            Save Draft
+            {initialProfile?.editorial_status === "approved" ? "Save Changes" : "Save Draft"}
           </Button>
-          <Button
-            type="button"
-            onClick={() => void handleSubmitForReview()}
-            disabled={saving || submitting || Boolean(uploadingPurpose)}
-          >
-            {submitting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
-            Submit for Review
-          </Button>
+          {initialProfile?.editorial_status !== "approved" && (
+            <Button
+              type="button"
+              onClick={() => void handleSubmitForReview()}
+              disabled={saving || submitting || Boolean(uploadingPurpose)}
+            >
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+              {initialProfile?.editorial_status === "changes_requested"
+                ? "Resubmit for Review"
+                : "Submit for Review"}
+            </Button>
+          )}
         </div>
       )}
+
+      <ProfileImageCropModal
+        open={Boolean(logoCropFile)}
+        file={logoCropFile}
+        cropShape="rounded-square"
+        title="Crop Brand Logo"
+        description="Reposition and zoom your logo to frame how it appears across cards and header banners."
+        onCancel={() => setLogoCropFile(null)}
+        onApply={(croppedFile) => {
+          setLogoCropFile(null);
+          void processMediaSelected(croppedFile, "logo");
+        }}
+      />
     </div>
   );
 }
