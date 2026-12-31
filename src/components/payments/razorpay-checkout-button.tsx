@@ -26,18 +26,22 @@ export function RazorpayCheckoutButton({
   accountType,
   profileId,
   profileName,
+  planLabel,
   amountPaise,
   userEmail,
   userName,
+  userPhone,
   buttonLabel,
 }: {
   mode?: "profile" | "article_subscription";
   accountType?: "individual" | "business";
   profileId?: string;
   profileName?: string;
+  planLabel?: string;
   amountPaise: number;
   userEmail: string;
   userName: string;
+  userPhone?: string;
   buttonLabel?: string;
 }) {
   const router = useRouter();
@@ -64,7 +68,10 @@ export function RazorpayCheckoutButton({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: isArticleSub
-          ? JSON.stringify(accountType ? { accountType } : {})
+          ? JSON.stringify({
+              ...(accountType ? { accountType } : {}),
+              ...(profileId ? { profileId } : {}),
+            })
           : JSON.stringify({ profileId }),
       });
       const orderData = await res.json().catch(() => ({}));
@@ -79,18 +86,24 @@ export function RazorpayCheckoutButton({
         return;
       }
 
+      const resolvedDescription = isArticleSub
+        ? `${orderData.planLabel || planLabel || "BizNexpedia Premium (Annual)"}${
+            profileName ? ` — ${profileName}` : ""
+          }`
+        : `${orderData.planLabel || planLabel || "Profile Plan"} — ${profileName || "Profile Plan"}`;
+      const cleanPhone = (userPhone ?? "").replace(/\s+/g, "").trim();
+
       const rzp = new window.Razorpay({
         key: orderData.keyId,
         amount: orderData.amountPaise,
         currency: orderData.currency || "INR",
         name: "BizNexpedia",
-        description: isArticleSub
-          ? "Author Media & Photo Annual Plan"
-          : `${orderData.planLabel} — ${profileName || "Profile Plan"}`,
+        description: resolvedDescription,
         order_id: orderData.orderId,
         prefill: {
           name: userName,
           email: userEmail,
+          ...(cleanPhone ? { contact: cleanPhone } : {}),
         },
         theme: { color: "#0B1F3A" },
         modal: {
@@ -111,7 +124,9 @@ export function RazorpayCheckoutButton({
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(
-              isArticleSub ? response : { profileId, ...response }
+              isArticleSub
+                ? { ...response, ...(profileId ? { profileId } : {}) }
+                : { profileId, ...response }
             ),
           });
           if (verifyRes.status === 202) {
@@ -148,16 +163,31 @@ export function RazorpayCheckoutButton({
           }
         },
       });
-      rzp.on?.("payment.failed", (payload) => {
+      rzp.on?.("payment.failed", async (payload) => {
         const msg =
           payload?.error?.description ||
           payload?.error?.reason ||
           "Payment failed or was declined.";
+        const failedOrderId = payload?.error?.metadata?.order_id || orderData.orderId;
+        const failedPaymentId = payload?.error?.metadata?.payment_id;
+        if (failedOrderId) {
+          await fetch("/api/payments/failure", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              scope: isArticleSub ? "account" : "profile",
+              orderId: failedOrderId,
+              ...(failedPaymentId ? { paymentId: failedPaymentId } : {}),
+              reason: msg,
+            }),
+          }).catch(() => null);
+        }
         setError(msg);
         if (window.location.pathname === "/dashboard/billing") {
           router.replace(
             `/dashboard/billing?payment=failed&reason=${encodeURIComponent(msg)}`
           );
+          router.refresh();
         }
       });
       rzp.open();

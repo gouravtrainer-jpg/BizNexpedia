@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Clock, Crown, Lock } from "lucide-react";
 import { requireAuthenticatedUser } from "@/lib/auth/rbac";
-import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitlements";
+import {
+  getUserAccountEntitlement,
+  inferAccountTypeFromCategorySlug,
+} from "@/lib/subscriptions/account-entitlements";
 import {
   DEFAULT_MANUAL_PAYMENT_INSTRUCTIONS,
   getManualPaymentInstructions,
@@ -37,7 +40,14 @@ export const dynamic = "force-dynamic";
 export default async function ContributorBillingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ payment?: string; order_id?: string; reason?: string; type?: string }>;
+  searchParams: Promise<{
+    payment?: string;
+    order_id?: string;
+    reason?: string;
+    type?: string;
+    profileId?: string;
+    plan?: string;
+  }>;
 }) {
   const sp = await searchParams;
   const ctx = await requireAuthenticatedUser();
@@ -118,10 +128,29 @@ export default async function ContributorBillingPage({
   const articleSubscriptions = (articleSubsData as ArticleSubscriptionRecord[]) ?? [];
   const razorpayReady = gateway.razorpayActive;
   const paymentMode = gateway.envMode;
-  const upgradeTax = calculateTaxBreakdown(
-    entitlement.upgradePricePaise,
-    gateway.taxPercent
-  );
+  const selectedProfile = sp.profileId
+    ? profiles.find((p) => p.id === sp.profileId) ?? null
+    : null;
+  const selectedAccountPlan: "individual" | "business" =
+    sp.plan === "business"
+      ? "business"
+      : sp.plan === "individual"
+      ? "individual"
+      : selectedProfile
+      ? inferAccountTypeFromCategorySlug(selectedProfile.category?.slug)
+      : entitlement.accountType;
+  const selectedPlanPricePaise =
+    selectedAccountPlan === "business"
+      ? entitlement.config.business_premium_amount_paise
+      : entitlement.config.individual_premium_amount_paise;
+  const selectedPlanLabel =
+    selectedAccountPlan === "business"
+      ? "Business Premium (Annual)"
+      : "Individual Premium (Annual)";
+  const upgradeTax = calculateTaxBreakdown(selectedPlanPricePaise, gateway.taxPercent);
+  const customerPhone = [ctx.profile?.phone_country_code, ctx.profile?.phone_number]
+    .filter((v) => Boolean(v && v.trim()))
+    .join("");
   const activeAccountSub = articleSubscriptions.find(
     (s) => s.status === "active" || s.status === "expiring"
   );
@@ -204,10 +233,67 @@ export default async function ContributorBillingPage({
           </div>
         </CardHeader>
         <CardContent className="space-y-5">
+          {selectedProfile && (
+            <div className="flex flex-col justify-between gap-2 rounded-xl border border-royal-200 bg-royal-50/40 p-3.5 sm:flex-row sm:items-center">
+              <div className="text-xs">
+                <p className="font-semibold text-navy-900">
+                  Selected Profile for Upgrade: {selectedProfile.display_name}{" "}
+                  <span className="font-mono text-slate-600">({selectedProfile.biznex_id})</span>
+                </p>
+                <p className="mt-0.5 text-slate-600">
+                  Category: {selectedProfile.category?.singular_name || "Profile"} · Activating Premium unlocks public contact details, WhatsApp, website, Google Maps, gallery media &amp; article publishing for your account and profiles.
+                </p>
+              </div>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/dashboard/profiles">Change Profile</Link>
+              </Button>
+            </div>
+          )}
+
+          {!entitlement.isPremiumActive && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(["individual", "business"] as const).map((tier) => {
+                const isSelected = selectedAccountPlan === tier;
+                const pricePaise =
+                  tier === "business"
+                    ? entitlement.config.business_premium_amount_paise
+                    : entitlement.config.individual_premium_amount_paise;
+                const href = `/dashboard/billing?plan=${tier}${
+                  selectedProfile ? `&profileId=${encodeURIComponent(selectedProfile.id)}` : ""
+                }`;
+                return (
+                  <Link
+                    key={tier}
+                    href={href}
+                    className={`rounded-xl border p-3.5 transition ${
+                      isSelected
+                        ? "border-royal-600 bg-royal-50/50 ring-1 ring-royal-600"
+                        : "border-slate-200 bg-white hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold capitalize text-navy-900">
+                        {tier} Premium
+                      </span>
+                      <Badge variant={isSelected ? "royal" : "neutral"}>
+                        {formatInrFromPaise(pricePaise)} / {entitlement.validityDays}d
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {tier === "business"
+                        ? "For companies, brands, organisations, institutions & commercial profiles."
+                        : "For individuals, doctors, educators, creators & professionals."}
+                    </p>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+
           <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center">
             <div className="space-y-1">
               <p className="font-semibold text-navy-900">
-                {entitlement.accountType === "business"
+                {selectedAccountPlan === "business"
                   ? `Business Premium — ${formatInrFromPaise(entitlement.config.business_premium_amount_paise)} / ${entitlement.validityDays} days`
                   : `Individual Premium — ${formatInrFromPaise(entitlement.config.individual_premium_amount_paise)} / ${entitlement.validityDays} days`}
               </p>
@@ -221,7 +307,7 @@ export default async function ContributorBillingPage({
                 </p>
               ) : (
                 <p className="text-xs text-slate-600">
-                  Upgrade to unlock public phone, WhatsApp, Instagram, website, Google Maps, and additional media uploads.
+                  Free Tier (₹0) vs Premium: upgrade to unlock public phone, WhatsApp, Instagram, website, Google Maps, gallery photos, reviews &amp; article submission.
                 </p>
               )}
             </div>
@@ -238,7 +324,7 @@ export default async function ContributorBillingPage({
                   <div className="flex justify-between">
                     <span>Selected Plan</span>
                     <span className="font-medium capitalize text-navy-900">
-                      {entitlement.accountType} Premium ({entitlement.validityDays} days)
+                      {selectedAccountPlan} Premium ({entitlement.validityDays} days)
                     </span>
                   </div>
                   <div className="flex justify-between">
@@ -258,7 +344,8 @@ export default async function ContributorBillingPage({
                     <span>{formatInrFromPaise(upgradeTax.totalAmountPaise, true)}</span>
                   </div>
                   <p className="pt-1 text-[11px] text-slate-500">
-                    Customer: {ctx.profile?.full_name || "Member"} ({ctx.email}) · UPI, Cards,
+                    Customer: {ctx.profile?.full_name || "Member"} ({ctx.email})
+                    {customerPhone ? ` · ${customerPhone}` : ""} · UPI, Cards,
                     NetBanking &amp; Wallets supported · Support:{" "}
                     <a href={`mailto:${supportEmail}`} className="text-royal-600 hover:underline">
                       {supportEmail}
@@ -268,10 +355,14 @@ export default async function ContributorBillingPage({
                 </div>
                 <RazorpayCheckoutButton
                   mode="article_subscription"
-                  accountType={entitlement.accountType}
+                  accountType={selectedAccountPlan}
+                  profileId={selectedProfile?.id}
+                  profileName={selectedProfile?.display_name}
+                  planLabel={selectedPlanLabel}
                   amountPaise={upgradeTax.totalAmountPaise}
                   userEmail={ctx.email}
                   userName={ctx.profile?.full_name ?? ""}
+                  userPhone={customerPhone}
                   buttonLabel={`Pay Online with Razorpay (${formatInrFromPaise(upgradeTax.totalAmountPaise, true)})`}
                 />
               </div>
@@ -305,7 +396,7 @@ export default async function ContributorBillingPage({
       {/* Manual Subscription Request Card */}
       {(gateway.manualEnabled || manualRequests.length > 0) && (
         <ManualSubscriptionRequestCard
-          defaultAccountType={entitlement.accountType}
+          defaultAccountType={selectedAccountPlan}
           individualPricePaise={entitlement.config.individual_premium_amount_paise}
           businessPricePaise={entitlement.config.business_premium_amount_paise}
           isPremiumActive={entitlement.isPremiumActive}
@@ -487,6 +578,9 @@ export default async function ContributorBillingPage({
                         </td>
                         <td className="py-3 pr-4">
                           <PaymentStatusBadge status={pay.status} gatewayStatus={row.gateway_status} />
+                          {pay.failure_reason && pay.status === "failed" && (
+                            <p className="mt-0.5 text-[11px] text-red-700">{pay.failure_reason}</p>
+                          )}
                           {row.refund_reason && (
                             <p className="mt-0.5 text-[11px] text-slate-500">{row.refund_reason}</p>
                           )}
@@ -550,6 +644,9 @@ export default async function ContributorBillingPage({
                         </td>
                         <td className="py-3 pr-4">
                           <PaymentStatusBadge status={pay.status} gatewayStatus={row.gateway_status} />
+                          {pay.failure_reason && pay.status === "failed" && (
+                            <p className="mt-0.5 text-[11px] text-red-700">{pay.failure_reason}</p>
+                          )}
                           {row.refund_reason && (
                             <p className="mt-0.5 text-[11px] text-slate-500">{row.refund_reason}</p>
                           )}

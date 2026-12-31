@@ -87,6 +87,7 @@ export default async function AdminPaymentsPage() {
       const user = Array.isArray(ap.user) ? ap.user[0] : ap.user;
       const row = ap as typeof ap & {
         gateway_status?: string | null;
+        failure_reason?: string | null;
         refund_id?: string | null;
         refund_amount_paise?: number | null;
         refund_reason?: string | null;
@@ -106,6 +107,7 @@ export default async function AdminPaymentsPage() {
         amountPaise: Number(ap.amount_paise || 0),
         status: ap.status as PaymentStatus,
         gatewayStatus: row.gateway_status ?? null,
+        failureReason: row.failure_reason ?? null,
         refundId: row.refund_id ?? null,
         refundAmountPaise: Number(row.refund_amount_paise || 0),
         refundReason: row.refund_reason ?? null,
@@ -117,6 +119,7 @@ export default async function AdminPaymentsPage() {
       const usr = Array.isArray(pay.user) ? pay.user[0] : pay.user;
       const row = pay as typeof pay & {
         gateway_status?: string | null;
+        failure_reason?: string | null;
         refund_id?: string | null;
         refund_amount_paise?: number | null;
         refund_reason?: string | null;
@@ -136,6 +139,7 @@ export default async function AdminPaymentsPage() {
         amountPaise: Number(pay.amount_paise || 0),
         status: pay.status as PaymentStatus,
         gatewayStatus: row.gateway_status ?? null,
+        failureReason: row.failure_reason ?? null,
         refundId: row.refund_id ?? null,
         refundAmountPaise: Number(row.refund_amount_paise || 0),
         refundReason: row.refund_reason ?? null,

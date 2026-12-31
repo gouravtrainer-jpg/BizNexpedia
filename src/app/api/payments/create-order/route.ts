@@ -115,6 +115,12 @@ export async function POST(request: Request) {
   const planCode = `${category?.slug ?? "standard"}_annual`;
   const planLabel = catPlan?.label ?? `${category?.singular_name} Annual Listing`;
   const keyId = safeGetRazorpayKeyId();
+  if (!keyId) {
+    return NextResponse.json(
+      { error: "Razorpay public Key ID is missing on the server." },
+      { status: 503 }
+    );
+  }
 
   // Reuse recent open pending order (within 15 min) for same profile, plan & amount to prevent duplicate orders
   try {

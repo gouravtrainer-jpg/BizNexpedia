@@ -100,7 +100,20 @@ export async function POST(request: Request) {
     );
   }
 
-  if (paymentRow.status === "paid" && paymentRow.razorpay_signature_verified) {
+  if (paymentRow.status === "paid") {
+    if (!paymentRow.razorpay_signature_verified) {
+      try {
+        await admin
+          .from("payments")
+          .update({
+            razorpay_signature_verified: true,
+            razorpay_payment_id: paymentRow.razorpay_payment_id || razorpay_payment_id,
+          })
+          .eq("id", paymentRow.id);
+      } catch {
+        // Non-fatal idempotent signature flag sync
+      }
+    }
     return NextResponse.json({ ok: true, alreadyProcessed: true });
   }
 

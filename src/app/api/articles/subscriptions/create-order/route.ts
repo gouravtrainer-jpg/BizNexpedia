@@ -5,6 +5,7 @@ import { subscriptionOrderSchema } from "@/lib/validation/schemas";
 import {
   getAccountSubscriptionConfig,
   getUserAccountEntitlement,
+  inferAccountTypeFromCategorySlug,
   isSubscriptionActiveAt,
 } from "@/lib/subscriptions/account-entitlements";
 import {
@@ -84,7 +85,44 @@ export async function POST(request: Request) {
     );
   }
 
-  const effectiveAccountType = parsed.data.accountType ?? entitlement.accountType;
+  let targetProfile: {
+    id: string;
+    biznex_id: string;
+    display_name: string;
+    categorySlug: string | null;
+  } | null = null;
+
+  if (parsed.data.profileId) {
+    const { data: profRow } = await admin
+      .from("profiles")
+      .select("id, owner_user_id, biznex_id, display_name, category:categories(slug)")
+      .eq("id", parsed.data.profileId)
+      .is("deleted_at", null)
+      .maybeSingle();
+
+    if (!profRow || profRow.owner_user_id !== ctx.userId) {
+      return NextResponse.json(
+        { error: "Selected profile was not found or belongs to another account." },
+        { status: 403 }
+      );
+    }
+
+    const catObj = Array.isArray(profRow.category)
+      ? profRow.category[0]
+      : profRow.category;
+    targetProfile = {
+      id: profRow.id,
+      biznex_id: profRow.biznex_id,
+      display_name: profRow.display_name,
+      categorySlug: (catObj as { slug?: string } | null)?.slug ?? null,
+    };
+  }
+
+  const effectiveAccountType =
+    parsed.data.accountType ??
+    (targetProfile
+      ? inferAccountTypeFromCategorySlug(targetProfile.categorySlug)
+      : entitlement.accountType);
   const isBusiness = effectiveAccountType === "business";
   const planCode = isBusiness ? "business_premium_annual" : "individual_premium_annual";
   const planLabel = isBusiness ? "Business Premium (Annual)" : "Individual Premium (Annual)";
@@ -121,6 +159,12 @@ export async function POST(request: Request) {
   const tax = calculateTaxBreakdown(basePaise, gateway.taxPercent);
   const amountPaise = tax.totalAmountPaise;
   const keyId = safeGetRazorpayKeyId();
+  if (!keyId) {
+    return NextResponse.json(
+      { error: "Razorpay public Key ID is missing on the server." },
+      { status: 503 }
+    );
+  }
 
   // Reuse recent open pending order (within 15 min) for same user, plan & amount to prevent duplicates
   try {
@@ -177,6 +221,9 @@ export async function POST(request: Request) {
       account_type: effectiveAccountType,
       user_id: ctx.userId,
       plan_code: planCode,
+      ...(targetProfile
+        ? { profile_id: targetProfile.id, biznex_id: targetProfile.biznex_id }
+        : {}),
     },
   });
 
@@ -232,6 +279,9 @@ export async function POST(request: Request) {
     currency: "INR",
     planCode,
     planLabel,
+    validityDays: cfg.validity_days,
+    profileId: targetProfile?.id ?? null,
+    profileName: targetProfile?.display_name ?? null,
     keyId,
     paymentId: paymentRow.id,
     receipt,

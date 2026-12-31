@@ -17,6 +17,7 @@ const articleVerifySchema = z.object({
   razorpay_order_id: z.string().min(6),
   razorpay_payment_id: z.string().min(6),
   razorpay_signature: z.string().min(10),
+  profileId: z.string().uuid().optional(),
 });
 
 export async function POST(request: Request) {
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid payment verification payload." }, { status: 400 });
   }
 
-  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = parsed.data;
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature, profileId } = parsed.data;
   const isValid = verifyRazorpayPaymentSignature({
     orderId: razorpay_order_id,
     paymentId: razorpay_payment_id,
@@ -90,7 +91,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Cannot verify a refunded payment." }, { status: 409 });
   }
 
-  if (paymentRow.status === "paid" && paymentRow.razorpay_signature_verified) {
+  if (paymentRow.status === "paid") {
+    if (!paymentRow.razorpay_signature_verified) {
+      try {
+        await admin
+          .from("article_payments")
+          .update({
+            razorpay_signature_verified: true,
+            razorpay_payment_id: paymentRow.razorpay_payment_id || razorpay_payment_id,
+          })
+          .eq("id", paymentRow.id);
+      } catch {
+        // Non-fatal idempotent signature flag sync
+      }
+    }
     return NextResponse.json({ ok: true, alreadyProcessed: true });
   }
 
@@ -267,11 +281,34 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Failed to activate subscription." }, { status: 500 });
   }
 
+  let upgradedProfileName: string | null = null;
+  let upgradedProfileBiznexId: string | null = null;
+  if (profileId) {
+    try {
+      const { data: ownedProfile } = await admin
+        .from("profiles")
+        .select("id, owner_user_id, display_name, biznex_id")
+        .eq("id", profileId)
+        .is("deleted_at", null)
+        .maybeSingle();
+
+      if (ownedProfile && ownedProfile.owner_user_id === ctx.userId) {
+        upgradedProfileName = ownedProfile.display_name;
+        upgradedProfileBiznexId = ownedProfile.biznex_id;
+      }
+    } catch {
+      // Non-fatal in minimal test mocks
+    }
+  }
+
   await dispatchNotification({
     userId: ctx.userId,
+    profileId: upgradedProfileName ? profileId : null,
     type: "article_subscription_activated",
     title: `${planName} Activated`,
-    message: `Your ${planName} is active until ${endsAt.toLocaleDateString("en-IN")}. Editorial review remains independent.`,
+    message: upgradedProfileName
+      ? `Your ${planName} is active until ${endsAt.toLocaleDateString("en-IN")} (${upgradedProfileName} · ${upgradedProfileBiznexId}). Editorial review remains independent.`
+      : `Your ${planName} is active until ${endsAt.toLocaleDateString("en-IN")}. Editorial review remains independent.`,
     actionUrl: "/dashboard/billing",
     recipientEmail: ctx.email,
   });
@@ -282,7 +319,11 @@ export async function POST(request: Request) {
     action: "article.payment.verified",
     entityType: "article_payment",
     entityId: paymentRow.id,
-    details: { razorpay_order_id, razorpay_payment_id },
+    details: {
+      razorpay_order_id,
+      razorpay_payment_id,
+      ...(upgradedProfileName ? { profileId, biznexId: upgradedProfileBiznexId } : {}),
+    },
     ipAddress: ip,
   });
 

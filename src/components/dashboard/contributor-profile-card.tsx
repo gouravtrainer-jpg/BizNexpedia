@@ -300,6 +300,15 @@ export function ContributorProfileCard({
           />
         )}
 
+        {!isPremiumProfile && (
+          <Button asChild variant="outline" size="sm" className="border-gold-300 bg-gold-50/70 text-gold-900 hover:bg-gold-100">
+            <Link href={`/dashboard/billing?profileId=${profile.id}`}>
+              <Crown className="h-3.5 w-3.5 text-gold-600" />
+              Upgrade Plan
+            </Link>
+          </Button>
+        )}
+
         <DeleteProfileDialog
           profileId={profile.id}
           displayName={profile.display_name}

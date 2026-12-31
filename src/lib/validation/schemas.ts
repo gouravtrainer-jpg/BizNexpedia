@@ -255,6 +255,14 @@ export const paymentVerifySchema = z.object({
 
 export const subscriptionOrderSchema = z.object({
   accountType: z.enum(["individual", "business"]).optional(),
+  profileId: z.string().uuid().optional(),
+});
+
+export const paymentFailureSchema = z.object({
+  scope: z.enum(["profile", "account"]).default("account"),
+  orderId: z.string().trim().min(5).max(120),
+  paymentId: z.string().trim().max(120).optional(),
+  reason: z.string().trim().max(500).optional().default("Payment failed or was declined"),
 });
 
 export const subscriptionRequestCreateSchema = z.object({

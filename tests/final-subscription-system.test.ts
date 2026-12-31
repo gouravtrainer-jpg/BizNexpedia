@@ -64,6 +64,12 @@ vi.mock("@/lib/razorpay/client", async () => {
   const realCrypto = await import("crypto");
   return {
     isRazorpayConfigured: () => true,
+    getConfiguredPaymentMode: () => "both" as const,
+    hasRazorpayCredentials: () => true,
+    hasRazorpayWebhookSecret: () => true,
+    getRazorpayKeyMode: () => "test" as const,
+    doRazorpayKeyIdsMatch: () => true,
+    getRazorpayKeyId: () => "rzp_test_key_123",
     getRazorpayInstance: () => ({
       orders: { create: mockRazorpayOrderCreate },
     }),

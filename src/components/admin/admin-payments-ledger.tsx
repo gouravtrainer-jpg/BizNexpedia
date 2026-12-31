@@ -25,6 +25,7 @@ export interface AdminLedgerPaymentRow {
   amountPaise: number;
   status: PaymentStatus;
   gatewayStatus: string | null;
+  failureReason?: string | null;
   refundId: string | null;
   refundAmountPaise: number;
   refundReason: string | null;
@@ -232,7 +233,17 @@ export function AdminPaymentsLedger({
                     )}
                   </td>
                   <td className="py-3 pr-4 align-top">
-                    <PaymentStatusBadge status={row.status} gatewayStatus={row.gatewayStatus} />
+                    <div className="flex flex-wrap items-center gap-1">
+                      <PaymentStatusBadge status={row.status} gatewayStatus={row.gatewayStatus} />
+                      {row.signatureVerified && (
+                        <Badge variant="outline" className="text-[10px] text-emerald-700 border-emerald-200">
+                          Sig Verified
+                        </Badge>
+                      )}
+                    </div>
+                    {row.failureReason && row.status === "failed" && (
+                      <p className="mt-1 text-[11px] text-red-700">{row.failureReason}</p>
+                    )}
                     {row.refundReason && (
                       <p className="mt-1 text-[11px] text-slate-500">{row.refundReason}</p>
                     )}
