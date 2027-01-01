@@ -3690,7 +3690,7 @@ export function BrandProfileForm({
             Section 7 — Verification, Official Sources & SEO
           </CardTitle>
           <CardDescription>
-            Official press/reference links, verification status (read-only), custom encyclopedia sections, SEO metadata, and submission declaration.
+            Official press/reference links, verification status (read-only), custom encyclopedia sections, and SEO metadata.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -3996,30 +3996,6 @@ export function BrandProfileForm({
               </div>
             </div>
           </div>
-
-          {/* Declaration Checkbox */}
-          <div className="rounded-lg border border-royal-200 bg-royal-50/60 p-4">
-            <label className="flex cursor-pointer items-start gap-3 text-sm text-navy-900">
-              <input
-                type="checkbox"
-                checked={brandDeclarationAccepted}
-                onChange={(e) => setBrandDeclarationAccepted(e.target.checked)}
-                disabled={!canEdit}
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-royal-600 focus:ring-royal-500"
-              />
-              <span>
-                I confirm that the brand details, media, and official references provided are accurate to the best of my knowledge and agree to the BizNexPedia{" "}
-                <Link href="/terms" className="font-medium text-royal-700 underline">
-                  Terms &amp; Conditions
-                </Link>{" "}
-                and{" "}
-                <Link href="/privacy" className="font-medium text-royal-700 underline">
-                  Privacy Policy
-                </Link>
-                .
-              </span>
-            </label>
-          </div>
         </CardContent>
       </Card>
 
@@ -4036,6 +4012,8 @@ export function BrandProfileForm({
         fieldErrors={regFieldErrors}
         sectionError={regSectionError}
         sectionSuccess={regSectionSuccess}
+        declarationAccepted={brandDeclarationAccepted}
+        onDeclarationChange={setBrandDeclarationAccepted}
       />
 
       {/* Bottom Sticky Action Footer */}

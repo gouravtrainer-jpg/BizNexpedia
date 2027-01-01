@@ -416,6 +416,12 @@ describe("Brand Profile Section 8 — Business Registrations & Certifications", 
     expect(html).toContain("Startup India / DPIIT Registration");
     expect(html).toContain("+ Add Registration");
 
+    // Declaration checkbox sits inside Section 8 (bottom), NOT Section 7
+    const sec8Idx = html.indexOf('id="brand-sec-8"');
+    const declIdx = html.indexOf("I confirm that the brand details, media, and official references provided are accurate");
+    expect(sec8Idx).toBeGreaterThan(-1);
+    expect(declIdx).toBeGreaterThan(sec8Idx);
+
     const addSectionHtml = renderToStaticMarkup(
       React.createElement(BrandSection8Registrations, {
         profileId: PROFILE_ID,

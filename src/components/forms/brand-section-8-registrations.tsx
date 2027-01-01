@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -202,6 +203,8 @@ interface BrandSection8RegistrationsProps {
   fieldErrors?: Record<string, string>;
   sectionError?: string | null;
   sectionSuccess?: string | null;
+  declarationAccepted?: boolean;
+  onDeclarationChange?: (accepted: boolean) => void;
 }
 
 export function BrandSection8Registrations({
@@ -217,6 +220,8 @@ export function BrandSection8Registrations({
   fieldErrors = {},
   sectionError = null,
   sectionSuccess = null,
+  declarationAccepted = false,
+  onDeclarationChange,
 }: BrandSection8RegistrationsProps) {
   const yearOptions = useMemo(() => getRegistrationYearOptions(), []);
 
@@ -1161,6 +1166,32 @@ export function BrandSection8Registrations({
               )}
               Save Registrations
             </Button>
+          </div>
+        )}
+
+        {/* Submission Declaration */}
+        {onDeclarationChange && (
+          <div className="rounded-lg border border-royal-200 bg-royal-50/60 p-4">
+            <label className="flex cursor-pointer items-start gap-3 text-sm text-navy-900">
+              <input
+                type="checkbox"
+                checked={declarationAccepted}
+                onChange={(e) => onDeclarationChange(e.target.checked)}
+                disabled={!canEdit}
+                className="mt-1 h-4 w-4 rounded border-slate-300 text-royal-600 focus:ring-royal-500"
+              />
+              <span>
+                I confirm that the brand details, media, and official references provided are accurate to the best of my knowledge and agree to the BizNexPedia{" "}
+                <Link href="/terms" className="font-medium text-royal-700 underline">
+                  Terms &amp; Conditions
+                </Link>{" "}
+                and{" "}
+                <Link href="/privacy" className="font-medium text-royal-700 underline">
+                  Privacy Policy
+                </Link>
+                .
+              </span>
+            </label>
           </div>
         )}
       </CardContent>
