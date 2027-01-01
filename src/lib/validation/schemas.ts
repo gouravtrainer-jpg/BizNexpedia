@@ -361,3 +361,49 @@ export const adminUserSubscriptionActionSchema = z.discriminatedUnion("action", 
     confirmed: z.literal(true),
   }),
 ]);
+
+export const brandRegistrationItemSchema = z.object({
+  id: z.string().uuid().optional(),
+  registration_group: z.enum(["main", "additional"]),
+  registration_type: z.enum([
+    "gst",
+    "udyam",
+    "gomasta",
+    "startup_india",
+    "trademark",
+    "fssai",
+    "iso",
+    "cin",
+    "llpin",
+    "iec",
+    "bis",
+    "nsic",
+    "gem",
+    "rera",
+    "drug_license",
+    "pollution_control",
+    "other",
+  ]),
+  registration_name: z.string().max(160).optional().default(""),
+  registration_number: z.string().max(120).optional().default(""),
+  registration_year: z.union([z.number(), z.string()]).nullable().optional(),
+  issuing_authority: z.string().max(180).nullable().optional().default(""),
+  valid_from: z.string().max(20).nullable().optional().default(""),
+  valid_until: z.string().max(20).nullable().optional().default(""),
+  supporting_document_bucket: z.string().max(80).nullable().optional().default("verification-documents"),
+  supporting_document_path: z.string().max(400).nullable().optional().default(""),
+  supporting_document_name: z.string().max(220).nullable().optional().default(""),
+  supporting_document_mime: z.string().max(80).nullable().optional().default(""),
+  supporting_document_size_bytes: z.number().int().min(0).max(10_485_760).nullable().optional().default(0),
+  additional_information: z.string().max(1200).nullable().optional().default(""),
+});
+
+export const brandRegistrationsSyncSchema = z.object({
+  registrations: z.array(brandRegistrationItemSchema).max(100),
+});
+
+export const brandRegistrationAdminDecisionSchema = z.object({
+  decision: z.enum(["verified", "rejected", "more_info_required", "pending"]),
+  verificationNotes: z.string().trim().max(1000).optional().default(""),
+  correctionNote: z.string().trim().max(1000).optional().default(""),
+});

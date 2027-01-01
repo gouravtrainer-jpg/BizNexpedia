@@ -19,6 +19,7 @@ import type {
   ProfileFieldValue,
   ProfileMedia,
   ProfileSection,
+  PublicBrandRegistration,
   PublicProfileReview,
 } from "@/types/database";
 
@@ -197,14 +198,21 @@ export default async function PublicProfileDetailPage({
     initialReviews = [];
   }
 
-  const [entitlement, lastVerifiedDate, relatedProfiles] = await Promise.all([
+  const [entitlement, lastVerifiedDate, relatedProfiles, brandRegsRes] = await Promise.all([
     getPublicProfileEntitlementStatus({
       profileId: profile.id,
       categorySlug: category?.slug,
     }),
     getLatestProfileVerifiedDate(profile.id, profile.verification_status),
     getRelatedPublishedProfiles(category?.slug || "", profile.id, 3),
+    category?.slug === "brand"
+      ? ssrSupabase.rpc("get_public_brand_registrations", {
+          p_profile_id: profile.id,
+        })
+      : Promise.resolve({ data: [] }),
   ]);
+  const brandRegistrations =
+    ((brandRegsRes?.data as PublicBrandRegistration[] | null) ?? []);
   const displayProfile = redactPublicProfileForEntitlement(
     profile,
     entitlement.canDisplayPremiumContact
@@ -254,6 +262,7 @@ export default async function PublicProfileDetailPage({
         fieldValues={fieldValues}
         sections={sections}
         media={media}
+        brandRegistrations={brandRegistrations}
         canDisplayPremiumContact={entitlement.canDisplayPremiumContact}
         accountType={entitlement.accountType}
         isPremiumActive={entitlement.isPremiumActive}

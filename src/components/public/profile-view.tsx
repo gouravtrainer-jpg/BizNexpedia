@@ -50,6 +50,7 @@ import { getCategoryVisualTheme } from "@/lib/data/category-themes";
 import { extractDoctorViewData } from "@/lib/profiles/doctor";
 import { extractIndividualViewData } from "@/lib/profiles/individual";
 import { extractBrandViewData } from "@/lib/profiles/brand";
+import { toPublicBrandRegistration } from "@/lib/profiles/brand-registrations";
 import { extractIacViewData } from "@/lib/profiles/iac";
 import { extractWkaPublicViewData } from "@/lib/profiles/wka";
 import { extractSectionMetadata } from "@/lib/profiles/iac-wka-shared";
@@ -67,6 +68,7 @@ import type {
   ProfileFieldValue,
   ProfileMedia,
   ProfileSection,
+  PublicBrandRegistration,
   PublicProfileReview,
   PublicProfileSummary,
 } from "@/types/database";
@@ -77,6 +79,7 @@ interface PublicProfileViewProps {
   fieldValues: Array<ProfileFieldValue & { field?: CategoryField | null }>;
   sections: ProfileSection[];
   media: ProfileMedia[];
+  brandRegistrations?: PublicBrandRegistration[];
   isPreview?: boolean;
   canDisplayPremiumContact?: boolean;
   accountType?: AccountType;
@@ -166,6 +169,7 @@ export function PublicProfileView({
   fieldValues,
   sections,
   media,
+  brandRegistrations = [],
   isPreview = false,
   canDisplayPremiumContact = true,
   accountType: _accountType,
@@ -319,6 +323,19 @@ export function PublicProfileView({
         brandData.distributionChannels.length > 0 ||
         brandData.operationalLocations.length > 0)
   );
+  const visibleRegistrations =
+    categorySlug === "brand"
+      ? brandRegistrations
+          .filter((r) => Boolean(r.registration_number?.trim()))
+          .map((r) => toPublicBrandRegistration(r))
+      : [];
+  const mainRegistrations = visibleRegistrations.filter(
+    (r) => r.registration_group === "main"
+  );
+  const additionalRegistrations = visibleRegistrations.filter(
+    (r) => r.registration_group === "additional"
+  );
+
   const hasBrandAuthority = Boolean(
     brandData &&
       (brandData.awards.length > 0 ||
@@ -379,6 +396,13 @@ export function PublicProfileView({
     if (hasBrandLeadership) navItems.push({ id: "leadership", label: "Leadership" });
     if (hasBrandOfferings) navItems.push({ id: "offerings", label: "Products & Services" });
     if (hasBrandAuthority) navItems.push({ id: "achievements", label: "Achievements" });
+    if (visibleRegistrations.length > 0) {
+      navItems.push({
+        id: "registrations",
+        label: "Registrations",
+        count: visibleRegistrations.length,
+      });
+    }
   } else if (iacData) {
     if (iacData.professionalJourney) {
       navItems.push({ id: "professional-journey", label: "Journey" });
@@ -1863,6 +1887,105 @@ export function PublicProfileView({
                               );
                             })}
                           </ul>
+                        </div>
+                      )}
+                    </div>
+                  </ProfileSectionCard>
+                )}
+
+                {visibleRegistrations.length > 0 && (
+                  <ProfileSectionCard
+                    id="registrations"
+                    icon={<ShieldCheck className="h-5 w-5" />}
+                    title="Business Registrations & Certifications"
+                    subtitle="Official business registrations, statutory licences, and industry certifications"
+                  >
+                    <div className="space-y-6">
+                      {mainRegistrations.length > 0 && (
+                        <div className="space-y-2.5">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-[#667085]">
+                            Statutory &amp; Core Registrations
+                          </p>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            {mainRegistrations.map((reg) => (
+                              <div
+                                key={reg.id}
+                                className="rounded-xl border border-slate-200/80 bg-[#F5F7FB] p-4 text-sm"
+                              >
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <p className="font-semibold text-[#14243A]">
+                                    {reg.registration_name}
+                                  </p>
+                                  {reg.verification_status === "verified" ? (
+                                    <Badge variant="success" className="gap-1">
+                                      <BadgeCheck className="h-3 w-3" /> Verified
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="neutral">Self-Declared</Badge>
+                                  )}
+                                </div>
+                                <p className="mt-1.5 font-mono text-xs font-semibold text-[#102B59]">
+                                  {reg.registration_number}
+                                </p>
+                                {reg.registration_year && (
+                                  <p className="mt-1 text-xs text-[#667085]">
+                                    Registered Year: {reg.registration_year}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {additionalRegistrations.length > 0 && (
+                        <div className="space-y-2.5">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-[#667085]">
+                            Additional Registrations &amp; Industry Certifications
+                          </p>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            {additionalRegistrations.map((reg) => (
+                              <div
+                                key={reg.id}
+                                className="rounded-xl border border-slate-200/80 bg-[#F5F7FB]/80 p-4 text-sm"
+                              >
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <p className="font-semibold text-[#14243A]">
+                                    {reg.registration_name}
+                                  </p>
+                                  {reg.verification_status === "verified" ? (
+                                    <Badge variant="success" className="gap-1">
+                                      <BadgeCheck className="h-3 w-3" /> Verified
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="neutral">Self-Declared</Badge>
+                                  )}
+                                </div>
+                                <p className="mt-1.5 font-mono text-xs font-semibold text-[#102B59]">
+                                  {reg.registration_number}
+                                </p>
+                                <div className="mt-1.5 space-y-0.5 text-xs text-[#667085]">
+                                  {reg.registration_year && (
+                                    <p>Year: {reg.registration_year}</p>
+                                  )}
+                                  {reg.issuing_authority && (
+                                    <p>Issuing Authority: {reg.issuing_authority}</p>
+                                  )}
+                                  {(reg.valid_from || reg.valid_until) && (
+                                    <p>
+                                      Validity: {reg.valid_from || "—"} to{" "}
+                                      {reg.valid_until || "Present"}
+                                    </p>
+                                  )}
+                                  {reg.additional_information && (
+                                    <p className="pt-1 text-[#475467]">
+                                      {reg.additional_information}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       )}
                     </div>

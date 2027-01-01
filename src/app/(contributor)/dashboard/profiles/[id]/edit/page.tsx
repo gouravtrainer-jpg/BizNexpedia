@@ -6,6 +6,7 @@ import { DynamicProfileEditor } from "@/components/forms/dynamic-profile-editor"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatIstDateTime } from "@/lib/india/constants";
 import type {
+  BrandRegistrationRecord,
   Category,
   CategoryField,
   CorrectionNote,
@@ -47,6 +48,7 @@ export default async function EditProfilePage({
     { data: events },
     { data: revisions },
     { data: editRequestsData },
+    { data: brandRegistrationsData },
   ] = await Promise.all([
     supabase.from("categories").select("*").eq("is_active", true).order("sort_order"),
     supabase.from("category_fields").select("*").order("sort_order"),
@@ -77,6 +79,11 @@ export default async function EditProfilePage({
       .select("*")
       .eq("profile_id", id)
       .order("created_at", { ascending: false }),
+    supabase
+      .from("brand_registrations")
+      .select("*")
+      .eq("brand_profile_id", id)
+      .order("sort_order"),
   ]);
 
   const initialFieldValues: Record<string, unknown> = {};
@@ -106,6 +113,7 @@ export default async function EditProfilePage({
         initialFieldValues={effectiveFieldValues}
         initialSections={effectiveSections}
         initialMedia={effectiveMedia}
+        initialBrandRegistrations={(brandRegistrationsData as BrandRegistrationRecord[]) ?? []}
         correctionNotes={(notes as CorrectionNote[]) ?? []}
         latestEditRequest={latestEditRequest}
         editRequestHistory={editRequestHistory}

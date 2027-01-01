@@ -5,6 +5,8 @@ import { requireEditorialOrAdminUser } from "@/lib/auth/rbac";
 import { extractDoctorViewData } from "@/lib/profiles/doctor";
 import { extractIndividualViewData } from "@/lib/profiles/individual";
 import { extractBrandViewData } from "@/lib/profiles/brand";
+import { toPublicBrandRegistration } from "@/lib/profiles/brand-registrations";
+import { AdminBrandRegistrationsReview } from "@/components/admin/admin-brand-registrations-review";
 import { IAC_PROFESSIONAL_CATEGORY_OPTIONS, extractIacViewData } from "@/lib/profiles/iac";
 import {
   WKA_TALENT_CATEGORY_OPTIONS,
@@ -33,6 +35,7 @@ import {
 } from "@/components/shared/status-badges";
 import { formatIstDateTime } from "@/lib/india/constants";
 import type {
+  BrandRegistrationRecord,
   Category,
   CategoryField,
   Profile,
@@ -78,6 +81,7 @@ export default async function AdminProfileDetailPage({
     { data: editRequestsData },
     { data: allCategories },
     { data: allCatFields },
+    { data: brandRegistrationsData },
     liveSnapshot,
   ] = await Promise.all([
     admin.from("profile_field_values").select("*, field:category_fields(*)").eq("profile_id", id),
@@ -93,6 +97,11 @@ export default async function AdminProfileDetailPage({
       .order("created_at", { ascending: false }),
     admin.from("categories").select("*"),
     admin.from("category_fields").select("*"),
+    admin
+      .from("brand_registrations")
+      .select("*")
+      .eq("brand_profile_id", id)
+      .order("sort_order"),
     buildLiveProfileSnapshot(admin, id),
   ]);
 
@@ -115,6 +124,9 @@ export default async function AdminProfileDetailPage({
   const brandReviewData = isBrandProfile
     ? extractBrandViewData(profile as Profile, typedFieldValues)
     : null;
+  const brandRegistrations = isBrandProfile
+    ? ((brandRegistrationsData as BrandRegistrationRecord[] | null) ?? [])
+    : [];
   const iacReviewData = isIacProfile
     ? extractIacViewData(profile as Profile, typedFieldValues, {
         includeUnapprovedCustomCategory: true,
@@ -425,6 +437,14 @@ export default async function AdminProfileDetailPage({
         </Card>
       )}
 
+      {isBrandProfile && (
+        <AdminBrandRegistrationsReview
+          profileId={id}
+          registrations={brandRegistrations}
+          isAdmin={ctx.isAdmin}
+        />
+      )}
+
       {individualReviewData && (
         <Card className="border-royal-200 bg-white">
           <CardHeader className="border-b border-slate-100 pb-4">
@@ -507,6 +527,14 @@ export default async function AdminProfileDetailPage({
         </Card>
       )}
 
+      {isBrandProfile && (
+        <AdminBrandRegistrationsReview
+          profileId={id}
+          registrations={brandRegistrations}
+          isAdmin={ctx.isAdmin}
+        />
+      )}
+
       {brandReviewData && (
         <Card className="border-royal-200 bg-white">
           <CardHeader className="border-b border-slate-100 pb-4">
@@ -576,6 +604,14 @@ export default async function AdminProfileDetailPage({
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {isBrandProfile && (
+        <AdminBrandRegistrationsReview
+          profileId={id}
+          registrations={brandRegistrations}
+          isAdmin={ctx.isAdmin}
+        />
       )}
 
       {iacReviewData && (
@@ -809,6 +845,7 @@ export default async function AdminProfileDetailPage({
             fieldValues={(fieldValues as Array<ProfileFieldValue & { field?: CategoryField }>) ?? []}
             sections={(sections as ProfileSection[]) ?? []}
             media={(media as ProfileMedia[]) ?? []}
+            brandRegistrations={brandRegistrations.map(toPublicBrandRegistration)}
             lastVerifiedDate={lastVerifiedDate}
             isPreview
           />

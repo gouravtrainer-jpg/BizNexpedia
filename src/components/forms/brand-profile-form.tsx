@@ -47,6 +47,14 @@ import {
   normalizeBrandFieldValues,
   validateBrandSubmission,
 } from "@/lib/profiles/brand";
+import { validateAndNormalizeBrandRegistrations } from "@/lib/profiles/brand-registrations";
+import {
+  BrandSection8Registrations,
+  buildInitialSection8State,
+  buildRegistrationsSyncPayload,
+  type Section8AdditionalEntryState,
+  type Section8MainSlotState,
+} from "@/components/forms/brand-section-8-registrations";
 import { resolveContributorProfileEditStatus } from "@/lib/profiles/edit-requests";
 import { validateRawProfileImageFile } from "@/lib/media/image-crop";
 import { CoverBannerInstructions } from "@/components/forms/cover-banner-hint";
@@ -70,6 +78,7 @@ import type {
   BrandPartnershipEntry,
   BrandPersonEntry,
   BrandProductEntry,
+  BrandRegistrationRecord,
   BrandServiceEntry,
   Category,
   CorrectionNote,
@@ -88,6 +97,7 @@ interface BrandProfileFormProps {
   initialFieldValues?: Record<string, unknown>;
   initialSections?: ProfileSection[];
   initialMedia?: ProfileMedia[];
+  initialBrandRegistrations?: BrandRegistrationRecord[];
   correctionNotes?: CorrectionNote[];
   latestEditRequest?: ProfileEditRequestRecord | null;
   editRequestHistory?: ProfileEditRequestRecord[];
@@ -102,6 +112,7 @@ const SECTION_LINKS = [
   { id: "brand-sec-5", label: "5. HQ & Public Contact" },
   { id: "brand-sec-6", label: "6. Media & Gallery" },
   { id: "brand-sec-7", label: "7. Verification & SEO" },
+  { id: "brand-sec-8", label: "8. Registrations" },
 ] as const;
 
 async function parseApiResponse(res: Response) {
@@ -166,6 +177,7 @@ export function BrandProfileForm({
   initialFieldValues = {},
   initialSections = [],
   initialMedia = [],
+  initialBrandRegistrations = [],
   correctionNotes = [],
   latestEditRequest = null,
   editRequestHistory: _editRequestHistory = [],
@@ -179,8 +191,14 @@ export function BrandProfileForm({
     [initialFieldValues]
   );
 
+  const initialSection8 = useMemo(
+    () => buildInitialSection8State(initialBrandRegistrations),
+    [initialBrandRegistrations]
+  );
+
   const [profileId, setProfileId] = useState(initialProfile?.id ?? "");
   const [saving, setSaving] = useState(false);
+  const [savingRegistrations, setSavingRegistrations] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingPurpose, setUploadingPurpose] = useState<string | null>(null);
   const [deletingMediaId, setDeletingMediaId] = useState<string | null>(null);
@@ -190,6 +208,16 @@ export function BrandProfileForm({
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [mediaSuccess, setMediaSuccess] = useState<string | null>(null);
   const [logoPreviewBroken, setLogoPreviewBroken] = useState(false);
+
+  const [regMainSlots, setRegMainSlots] = useState<Section8MainSlotState[]>(
+    initialSection8.mainSlots
+  );
+  const [regAdditionalEntries, setRegAdditionalEntries] = useState<Section8AdditionalEntryState[]>(
+    initialSection8.additionalEntries
+  );
+  const [regFieldErrors, setRegFieldErrors] = useState<Record<string, string>>({});
+  const [regSectionError, setRegSectionError] = useState<string | null>(null);
+  const [regSectionSuccess, setRegSectionSuccess] = useState<string | null>(null);
 
   // Plan quota info for gallery / contact visibility awareness
   const [planEntitlement, setPlanEntitlement] = useState<{
@@ -800,13 +828,148 @@ export function BrandProfileForm({
     }
   }
 
+  async function uploadRegistrationDocumentForProfile(file: File, targetProfileId: string) {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("purpose", "verification");
+    fd.append("profileId", targetProfileId);
+
+    const res = await fetch("/api/upload", {
+      method: "POST",
+      credentials: "same-origin",
+      body: fd,
+    });
+    const parsed = await parseApiResponse(res);
+    if (!parsed.ok) {
+      throw new Error(parsed.message || "Supporting document upload failed");
+    }
+    return {
+      storagePath: String(parsed.data.storagePath ?? ""),
+      fileName: String(parsed.data.fileName ?? file.name),
+      mimeType: String(parsed.data.mimeType ?? file.type),
+      fileSizeBytes: Number(parsed.data.fileSizeBytes ?? file.size),
+    };
+  }
+
+  async function syncBrandRegistrations(targetProfileId: string): Promise<boolean> {
+    setRegFieldErrors({});
+    setRegSectionError(null);
+    setRegSectionSuccess(null);
+
+    const nextAdditional = [...regAdditionalEntries];
+    for (let i = 0; i < nextAdditional.length; i += 1) {
+      const entry = nextAdditional[i];
+      if (entry.pendingFile) {
+        try {
+          const uploaded = await uploadRegistrationDocumentForProfile(
+            entry.pendingFile,
+            targetProfileId
+          );
+          nextAdditional[i] = {
+            ...entry,
+            pendingFile: null,
+            supporting_document_path: uploaded.storagePath,
+            supporting_document_name: uploaded.fileName,
+            supporting_document_mime: uploaded.mimeType,
+            supporting_document_size_bytes: uploaded.fileSizeBytes,
+          };
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "Failed to upload supporting document.";
+          setRegSectionError(msg);
+          setErrorMsg(msg);
+          return false;
+        }
+      }
+    }
+
+    const payloadItems = buildRegistrationsSyncPayload(regMainSlots, nextAdditional);
+    const localCheck = validateAndNormalizeBrandRegistrations({ items: payloadItems });
+    if (!localCheck.ok) {
+      setRegFieldErrors(localCheck.fieldErrors);
+      setRegSectionError(localCheck.errors[0] || "Please check Section 8 registration details.");
+      setErrorMsg(localCheck.errors[0] || "Please check Section 8 registration details.");
+      return false;
+    }
+
+    if (
+      payloadItems.every(
+        (item) =>
+          item.registration_group === "main" &&
+          !item.registration_number.trim() &&
+          !item.registration_year
+      ) &&
+      initialBrandRegistrations.length === 0
+    ) {
+      return true;
+    }
+
+    const res = await fetch(`/api/profiles/${targetProfileId}/registrations`, {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ registrations: payloadItems }),
+    });
+    const parsed = await parseApiResponse(res);
+    if (!parsed.ok) {
+      const respFieldErrors =
+        (parsed.data.fieldErrors as Record<string, string> | undefined) ?? {};
+      setRegFieldErrors(respFieldErrors);
+      setRegSectionError(parsed.message || "Failed to save Section 8 registrations.");
+      setErrorMsg(parsed.message || "Failed to save Section 8 registrations.");
+      return false;
+    }
+
+    const refreshed = buildInitialSection8State(
+      (parsed.data.registrations as BrandRegistrationRecord[] | undefined) ?? []
+    );
+    setRegMainSlots(refreshed.mainSlots);
+    setRegAdditionalEntries(refreshed.additionalEntries);
+    setRegSectionSuccess("Business registrations and certifications saved.");
+    return true;
+  }
+
+  async function saveRegistrationsIndependently() {
+    setRegSectionError(null);
+    setRegSectionSuccess(null);
+    setSavingRegistrations(true);
+    try {
+      let targetId = profileId || null;
+      if (!targetId) {
+        if (displayName.trim().length < 2) {
+          setRegSectionError(
+            "Enter a Brand Name (at least 2 characters) in Section 1 before saving registrations."
+          );
+          return;
+        }
+        targetId = await saveDraft({ skipRedirect: true });
+        if (!targetId) return;
+        return;
+      }
+      await syncBrandRegistrations(targetId);
+    } finally {
+      setSavingRegistrations(false);
+    }
+  }
+
   async function saveDraft(options?: { skipRedirect?: boolean }): Promise<string | null> {
     setErrorMsg(null);
     setSuccessMsg(null);
     setValidationErrors([]);
+    setRegFieldErrors({});
+    setRegSectionError(null);
 
     if (displayName.trim().length < 2) {
       setErrorMsg("Please enter a Brand Name (at least 2 characters) to save a draft.");
+      return null;
+    }
+
+    const regCheck = validateAndNormalizeBrandRegistrations({
+      items: buildRegistrationsSyncPayload(regMainSlots, regAdditionalEntries),
+    });
+    if (!regCheck.ok) {
+      setRegFieldErrors(regCheck.fieldErrors);
+      setRegSectionError(regCheck.errors[0] || "Please fix Section 8 registration errors.");
+      setErrorMsg(regCheck.errors[0] || "Please fix Section 8 registration errors.");
       return null;
     }
 
@@ -888,6 +1051,13 @@ export function BrandProfileForm({
         setProfileId(savedId);
         if (!options?.skipRedirect && typeof window !== "undefined") {
           window.history.replaceState(null, "", `/dashboard/profiles/${savedId}/edit`);
+        }
+      }
+
+      if (savedId) {
+        const regSaved = await syncBrandRegistrations(savedId);
+        if (!regSaved) {
+          return null;
         }
       }
 
@@ -3852,6 +4022,21 @@ export function BrandProfileForm({
           </div>
         </CardContent>
       </Card>
+
+      <BrandSection8Registrations
+        profileId={profileId || null}
+        canEdit={canEdit}
+        mainSlots={regMainSlots}
+        additionalEntries={regAdditionalEntries}
+        onMainSlotsChange={setRegMainSlots}
+        onAdditionalEntriesChange={setRegAdditionalEntries}
+        onSaveIndependently={saveRegistrationsIndependently}
+        onUploadDocument={(file) => uploadRegistrationDocumentForProfile(file, profileId)}
+        savingRegistrations={savingRegistrations}
+        fieldErrors={regFieldErrors}
+        sectionError={regSectionError}
+        sectionSuccess={regSectionSuccess}
+      />
 
       {/* Bottom Sticky Action Footer */}
       {canEdit && (

@@ -926,3 +926,79 @@ export interface BrandCsrInitiativeEntry {
   description: string;
   link: string;
 }
+
+export type BrandRegistrationGroup = "main" | "additional";
+
+export type BrandMainRegistrationType =
+  | "gst"
+  | "udyam"
+  | "gomasta"
+  | "startup_india";
+
+export type BrandAdditionalRegistrationType =
+  | "trademark"
+  | "fssai"
+  | "iso"
+  | "cin"
+  | "llpin"
+  | "iec"
+  | "bis"
+  | "nsic"
+  | "gem"
+  | "rera"
+  | "drug_license"
+  | "pollution_control"
+  | "other";
+
+export type BrandRegistrationType =
+  | BrandMainRegistrationType
+  | BrandAdditionalRegistrationType;
+
+export type BrandRegistrationVerificationStatus =
+  | "pending"
+  | "verified"
+  | "rejected"
+  | "more_info_required";
+
+export interface BrandRegistrationRecord {
+  id: string;
+  brand_profile_id: string;
+  owner_user_id: string;
+  registration_group: BrandRegistrationGroup;
+  registration_type: BrandRegistrationType;
+  registration_name: string;
+  registration_number: string;
+  registration_year: number | null;
+  issuing_authority: string;
+  valid_from: string | null;
+  valid_until: string | null;
+  supporting_document_bucket: string;
+  supporting_document_path: string;
+  supporting_document_name: string;
+  supporting_document_mime: string;
+  supporting_document_size_bytes: number;
+  additional_information: string;
+  verification_status: BrandRegistrationVerificationStatus;
+  verification_notes: string;
+  verified_by: string | null;
+  verified_at: string | null;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PublicBrandRegistration {
+  id: string;
+  registration_group: BrandRegistrationGroup;
+  registration_type: BrandRegistrationType;
+  registration_name: string;
+  registration_number: string;
+  registration_year: number | null;
+  issuing_authority: string;
+  valid_from: string | null;
+  valid_until: string | null;
+  additional_information: string;
+  verification_status: "verified" | "pending";
+  verified_at: string | null;
+  sort_order: number;
+}

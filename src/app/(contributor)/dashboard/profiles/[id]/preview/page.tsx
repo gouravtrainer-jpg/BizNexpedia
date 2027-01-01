@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type {
+  BrandRegistrationRecord,
   Category,
   CategoryField,
   Profile,
@@ -28,6 +29,7 @@ import type {
   ProfileMedia,
   ProfileSection,
 } from "@/types/database";
+import { toPublicBrandRegistration } from "@/lib/profiles/brand-registrations";
 
 export const dynamic = "force-dynamic";
 
@@ -90,13 +92,14 @@ export default async function ContributorProfilePreviewPage({
     notFound();
   }
 
-  const [{ data: fieldValues }, { data: sections }, { data: media }] = await Promise.all([
+  const [{ data: fieldValues }, { data: sections }, { data: media }, { data: regRows }] = await Promise.all([
     supabase
       .from("profile_field_values")
       .select("*, field:category_fields(*)")
       .eq("profile_id", id),
     supabase.from("profile_sections").select("*").eq("profile_id", id).order("sort_order"),
     supabase.from("profile_media").select("*").eq("profile_id", id).order("sort_order"),
+    supabase.from("brand_registrations").select("*").eq("brand_profile_id", id).order("sort_order"),
   ]);
 
   const cat = (Array.isArray(profile.category) ? profile.category[0] : profile.category) as Category;
@@ -192,6 +195,9 @@ export default async function ContributorProfilePreviewPage({
           fieldValues={(fieldValues as Array<ProfileFieldValue & { field?: CategoryField }>) ?? []}
           sections={(sections as ProfileSection[]) ?? []}
           media={(media as ProfileMedia[]) ?? []}
+          brandRegistrations={((regRows as BrandRegistrationRecord[]) ?? [])
+            .filter((r) => r.verification_status !== "rejected" && Boolean(r.registration_number?.trim()))
+            .map(toPublicBrandRegistration)}
           canDisplayPremiumContact={entitlement.canDisplayPremiumContact}
           accountType={entitlement.accountType}
           isPremiumActive={entitlement.isPremiumActive}

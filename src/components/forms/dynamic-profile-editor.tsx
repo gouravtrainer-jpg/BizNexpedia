@@ -43,6 +43,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { EditorialStatusBadge } from "@/components/shared/status-badges";
 import type {
+  BrandRegistrationRecord,
   Category,
   CategoryField,
   CorrectionNote,
@@ -60,6 +61,7 @@ interface EditorProps {
   initialFieldValues?: Record<string, unknown>;
   initialSections?: ProfileSection[];
   initialMedia?: ProfileMedia[];
+  initialBrandRegistrations?: BrandRegistrationRecord[];
   correctionNotes?: CorrectionNote[];
   latestEditRequest?: ProfileEditRequestRecord | null;
   editRequestHistory?: ProfileEditRequestRecord[];
@@ -74,6 +76,7 @@ export function DynamicProfileEditor({
   initialFieldValues = {},
   initialSections = [],
   initialMedia = [],
+  initialBrandRegistrations = [],
   correctionNotes = [],
   latestEditRequest = null,
   editRequestHistory = [],
@@ -931,6 +934,7 @@ export function DynamicProfileEditor({
         initialFieldValues={initialFieldValues}
         initialSections={initialSections}
         initialMedia={initialMedia}
+        initialBrandRegistrations={initialBrandRegistrations}
         correctionNotes={correctionNotes}
         latestEditRequest={latestEditRequest}
         editRequestHistory={editRequestHistory}
