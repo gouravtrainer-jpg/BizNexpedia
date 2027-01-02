@@ -133,8 +133,7 @@ export function sanitizeWkaAchievements(raw: unknown): {
 
     const linkCheck = sanitizeStrictPublicHttpUrl(
       rawLink,
-      `Achievement #${i + 1} Official Reference Link`,
-      { disallowVideoUrls: true }
+      `Achievement #${i + 1} Official Reference Link`
     );
     if (linkCheck.error) return { items: [], error: linkCheck.error };
 
@@ -184,8 +183,7 @@ export function sanitizeWkaTalentShowcase(raw: unknown): {
 
     const linkCheck = sanitizeStrictPublicHttpUrl(
       rawLink,
-      `Talent Showcase #${i + 1} Reference Link`,
-      { disallowVideoUrls: true }
+      `Talent Showcase #${i + 1} Reference Link`
     );
     if (linkCheck.error) return { items: [], error: linkCheck.error };
 

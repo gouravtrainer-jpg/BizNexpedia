@@ -91,54 +91,9 @@ export function normalizeTagList(raw: unknown, maxItems = 25): string[] {
   return deduped;
 }
 
-/**
- * Blocks individual video links, shorts, and reels while allowing profile/channel/article URLs.
- */
-export function isDisallowedVideoOrReelUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
-    const path = parsed.pathname.toLowerCase();
-
-    if (host === "youtu.be") {
-      return true;
-    }
-    if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com") {
-      if (
-        path.startsWith("/watch") ||
-        path.startsWith("/shorts/") ||
-        path.startsWith("/live/") ||
-        path.startsWith("/embed/") ||
-        parsed.searchParams.has("v")
-      ) {
-        return true;
-      }
-      return false;
-    }
-    if (host === "vimeo.com" || host === "player.vimeo.com") {
-      return true;
-    }
-    if (host === "instagram.com" || host === "facebook.com" || host === "fb.watch") {
-      if (
-        host === "fb.watch" ||
-        path.includes("/reel/") ||
-        path.includes("/reels/") ||
-        path.includes("/watch") ||
-        path.includes("/videos/")
-      ) {
-        return true;
-      }
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
 export function sanitizeStrictPublicHttpUrl(
   raw: unknown,
-  label: string,
-  options?: { disallowVideoUrls?: boolean }
+  label: string
 ): { url: string; error?: string } {
   const s = cleanText(raw, 400);
   if (!s) return { url: "" };
@@ -148,12 +103,6 @@ export function sanitizeStrictPublicHttpUrl(
   const normalized = sanitizeExternalUrl(s);
   if (!normalized) {
     return { url: "", error: `${label} must be a valid http(s) URL.` };
-  }
-  if (options?.disallowVideoUrls && isDisallowedVideoOrReelUrl(normalized)) {
-    return {
-      url: "",
-      error: `${label} cannot link to an individual video or reel. Use profile, channel, or article URLs only.`,
-    };
   }
   return { url: normalized };
 }
@@ -210,9 +159,7 @@ export function sanitizeMediaPublications(raw: unknown): {
     const imgCheck = sanitizeStrictPublicHttpUrl(rawImage, `Media & Publication #${i + 1} Image`);
     if (imgCheck.error) return { items: [], error: imgCheck.error };
 
-    const linkCheck = sanitizeStrictPublicHttpUrl(rawLink, `Media & Publication #${i + 1} Link`, {
-      disallowVideoUrls: true,
-    });
+    const linkCheck = sanitizeStrictPublicHttpUrl(rawLink, `Media & Publication #${i + 1} Link`);
     if (linkCheck.error) return { items: [], error: linkCheck.error };
 
     items.push({

@@ -89,9 +89,7 @@ export function sanitizeIacFeaturedWork(raw: unknown): {
     const imgCheck = sanitizeStrictPublicHttpUrl(rawImage, `Featured Work #${i + 1} Image`);
     if (imgCheck.error) return { items: [], error: imgCheck.error };
 
-    const linkCheck = sanitizeStrictPublicHttpUrl(rawLink, `Featured Work #${i + 1} Reference Link`, {
-      disallowVideoUrls: true,
-    });
+    const linkCheck = sanitizeStrictPublicHttpUrl(rawLink, `Featured Work #${i + 1} Reference Link`);
     if (linkCheck.error) return { items: [], error: linkCheck.error };
 
     items.push({
@@ -144,8 +142,7 @@ export function sanitizeIacAchievements(raw: unknown): {
 
     const linkCheck = sanitizeStrictPublicHttpUrl(
       rawLink,
-      `Achievement #${i + 1} Reference Link`,
-      { disallowVideoUrls: true }
+      `Achievement #${i + 1} Reference Link`
     );
     if (linkCheck.error) return { items: [], error: linkCheck.error };
 
@@ -173,21 +170,18 @@ export function sanitizeIacProfessionalLinks(raw: unknown): {
   const fieldDefs: Array<{
     key: keyof IacProfessionalLinks;
     label: string;
-    disallowVideoUrls: boolean;
   }> = [
-    { key: "website", label: "Official Website", disallowVideoUrls: true },
-    { key: "instagram", label: "Instagram Profile", disallowVideoUrls: true },
-    { key: "facebook", label: "Facebook Profile / Page", disallowVideoUrls: true },
-    { key: "linkedin", label: "LinkedIn Profile", disallowVideoUrls: true },
-    { key: "youtubeChannel", label: "YouTube Channel", disallowVideoUrls: true },
-    { key: "otherLink", label: "Other Professional Link", disallowVideoUrls: true },
+    { key: "website", label: "Official Website" },
+    { key: "instagram", label: "Instagram Profile" },
+    { key: "facebook", label: "Facebook Profile / Page" },
+    { key: "linkedin", label: "LinkedIn Profile" },
+    { key: "youtubeChannel", label: "YouTube Channel" },
+    { key: "otherLink", label: "Other Professional Link" },
   ];
 
   const out: IacProfessionalLinks = {};
   for (const def of fieldDefs) {
-    const res = sanitizeStrictPublicHttpUrl(parsed.obj[def.key], def.label, {
-      disallowVideoUrls: def.disallowVideoUrls,
-    });
+    const res = sanitizeStrictPublicHttpUrl(parsed.obj[def.key], def.label);
     if (res.error) return { links: {}, error: res.error };
     if (res.url) {
       out[def.key] = res.url;

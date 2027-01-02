@@ -181,17 +181,22 @@ describe("IAC & WKA Profile Modules — Complete Blueprint & Corrections Suite",
     expect(getWkaBirthYearOptions().length).toBeGreaterThan(15);
   });
 
-  it("blocks video/reel URLs and enforces IAC conditional Other + mandatory fields", () => {
+  it("allows individual video/reel URLs cleanly while enforcing IAC conditional Other + mandatory fields", () => {
     const videoRes = normalizeIacFieldValues({
       professional_category: "DJ",
       professional_links: {
         youtubeChannel: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
       },
-    });
-    expect(videoRes.error).toContain("cannot link to an individual video or reel");
-
-    const reelRes = normalizeIacFieldValues({
-      professional_category: "Influencer / Content Creator",
+      media_publications: [
+        {
+          title: "Live Performance Clip",
+          link: "https://youtu.be/dQw4w9WgXcQ",
+        },
+        {
+          title: "Instagram Feature Reel",
+          link: "https://www.instagram.com/reel/ABC123/",
+        },
+      ],
       featured_work: [
         {
           title: "Stage Choreography",
@@ -199,7 +204,18 @@ describe("IAC & WKA Profile Modules — Complete Blueprint & Corrections Suite",
         },
       ],
     });
-    expect(reelRes.error).toContain("cannot link to an individual video or reel");
+    expect(videoRes.error).toBeUndefined();
+
+    const unsafeUrlRes = normalizeIacFieldValues({
+      professional_category: "DJ",
+      media_publications: [
+        {
+          title: "Unsafe",
+          link: "javascript:alert(1)",
+        },
+      ],
+    });
+    expect(unsafeUrlRes.error).toContain("valid http(s) URL");
 
     const removedOptRes = normalizeIacFieldValues({
       professional_category: "Makeup Artist",
@@ -761,8 +777,8 @@ describe("IAC & WKA Profile Modules — Complete Blueprint & Corrections Suite",
     expect(insertedSubcats[0]?.status).toBe("pending");
     expect(insertedSubcats[0]?.is_active).toBe(false);
 
-    // 2. PATCH /api/profiles/[id] blocks disallowed video link
-    mockGetCurrentUserContext.mockResolvedValueOnce({
+    // 2. PATCH /api/profiles/[id] allows video/reel links while blocking unsafe non-http(s) schemes
+    mockGetCurrentUserContext.mockResolvedValue({
       userId: USER_ID,
       email: "creator@biznexpedia.com",
       roles: ["contributor"],
@@ -770,9 +786,20 @@ describe("IAC & WKA Profile Modules — Complete Blueprint & Corrections Suite",
       isSuperAdmin: false,
       isEditorialStaff: false,
     });
-    mockCreateAdminClient.mockReturnValueOnce({
+    mockCreateAdminClient.mockReturnValue({
       from: (table: string) => {
         if (table === "profiles") {
+          const updChain = {
+            eq: () => updChain,
+            in: () => updChain,
+            is: () => updChain,
+            select: () => ({
+              maybeSingle: async () => ({
+                data: { id: PROFILE_ID, slug: "meera-kapoor" },
+                error: null,
+              }),
+            }),
+          };
           return {
             select: () => ({
               eq: () => ({
@@ -790,6 +817,7 @@ describe("IAC & WKA Profile Modules — Complete Blueprint & Corrections Suite",
                 }),
               }),
             }),
+            update: () => updChain,
           };
         }
         if (table === "profile_subcategories") {
@@ -805,10 +833,44 @@ describe("IAC & WKA Profile Modules — Complete Blueprint & Corrections Suite",
             }),
           };
         }
-        return {};
+        if (table === "category_fields") {
+          return {
+            select: () => ({
+              eq: async () => ({ data: [], error: null }),
+            }),
+          };
+        }
+        if (table === "profile_sections") {
+          return {
+            delete: () => ({
+              eq: async () => ({ error: null }),
+            }),
+            insert: async () => ({ error: null }),
+          };
+        }
+        return {
+          upsert: async () => ({ error: null }),
+        };
       },
     });
     const badPatchRes = await profilePatch(
+      new Request(`https://biznexpedia.com/api/profiles/${PROFILE_ID}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          categoryId: IAC_CAT_ID,
+          displayName: "Meera Kapoor",
+          fieldValues: {
+            professional_category: "DJ",
+            professional_links: { youtubeChannel: "javascript:alert(1)" },
+          },
+        }),
+      }),
+      { params: Promise.resolve({ id: PROFILE_ID }) }
+    );
+    expect(badPatchRes.status).toBe(400);
+
+    const videoPatchRes = await profilePatch(
       new Request(`https://biznexpedia.com/api/profiles/${PROFILE_ID}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -823,7 +885,9 @@ describe("IAC & WKA Profile Modules — Complete Blueprint & Corrections Suite",
       }),
       { params: Promise.resolve({ id: PROFILE_ID }) }
     );
-    expect(badPatchRes.status).toBe(400);
+    expect(videoPatchRes.status).toBe(200);
+    mockGetCurrentUserContext.mockReset();
+    mockCreateAdminClient.mockReset();
 
     // 3. POST /api/profiles/[id]/submit blocks incomplete WKA profile missing guardian consent
     mockGetCurrentUserContext.mockResolvedValueOnce({

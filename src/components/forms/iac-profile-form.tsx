@@ -1328,7 +1328,7 @@ export function IacProfileForm({
               Section 5 – Media &amp; Publications (Repeatable)
             </CardTitle>
             <CardDescription>
-              Press features, editorial interviews, books, or magazine coverage (articles &amp; images only).
+              Press features, editorial interviews, videos, reels, books, or magazine coverage.
             </CardDescription>
           </div>
           {canEdit && (
@@ -1468,7 +1468,7 @@ export function IacProfileForm({
             Section 6 – Professional Links
           </CardTitle>
           <CardDescription>
-            Profile and channel links only (individual video or reel links are not permitted).
+            Official website, social profiles, YouTube channels, videos, or reel links.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">

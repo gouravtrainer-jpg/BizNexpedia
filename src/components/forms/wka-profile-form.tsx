@@ -1435,7 +1435,7 @@ export function WkaProfileForm({
               Section 5 – Media &amp; Publications (Repeatable)
             </CardTitle>
             <CardDescription>
-              Newspaper mentions, press stories, school magazines, or book features (no video links).
+              Newspaper mentions, press stories, videos, reels, school magazines, or book features.
             </CardDescription>
           </div>
           {canEdit && (
