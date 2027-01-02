@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitlements";
+import { buildPublicMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -26,20 +27,15 @@ export async function generateMetadata({
   if (!author) {
     return { title: "Author Not Found" };
   }
-  return {
+  return buildPublicMetadata({
     title: `${author.display_name} — Articles Author`,
     description:
       author.bio ||
       `Read published BizNexpedia knowledge articles authored by ${author.display_name}.`,
-    alternates: { canonical: `/articles/author/${author.slug}` },
-    openGraph: {
-      title: `${author.display_name} — BizNexpedia Author`,
-      description: author.bio || `Published insights by ${author.display_name}`,
-      type: "profile",
-      url: `/articles/author/${author.slug}`,
-      images: author.avatar_url ? [{ url: author.avatar_url }] : undefined,
-    },
-  };
+    path: `/articles/author/${author.slug}`,
+    ogType: "profile",
+    imageUrl: author.avatar_url || null,
+  });
 }
 
 export default async function PublicArticleAuthorPage({

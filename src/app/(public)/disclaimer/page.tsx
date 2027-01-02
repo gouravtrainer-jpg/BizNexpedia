@@ -2,12 +2,14 @@ import Link from "next/link";
 import { AlertTriangle, FileCheck2, Globe, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { buildPublicMetadata } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = buildPublicMetadata({
   title: "Disclaimer",
   description:
     "Platform Disclaimer for BizNexpedia regarding user-submitted content, editorial independence, verification badges, external links, and statutory rights.",
-};
+  path: "/disclaimer",
+});
 
 export default function DisclaimerPage() {
   return (

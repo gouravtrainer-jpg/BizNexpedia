@@ -2,12 +2,14 @@ import Link from "next/link";
 import { Lock, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { buildPublicMetadata } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = buildPublicMetadata({
   title: "Privacy Policy",
   description:
     "BizNexpedia Privacy Policy under the Digital Personal Data Protection Act, 2023 (India), covering accounts, profiles, verification documents, and Razorpay billing records.",
-};
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (

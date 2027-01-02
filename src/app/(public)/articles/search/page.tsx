@@ -9,14 +9,16 @@ import {
 import { ArticleCard } from "@/components/articles/article-card";
 import { ArticleSearchBar } from "@/components/articles/article-search-bar";
 import { Button } from "@/components/ui/button";
+import { buildPublicMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPublicMetadata({
   title: "Search Articles",
   description: "Search published articles, research essays, and case studies across BizNexpedia.",
-  alternates: { canonical: "/articles/search" },
-};
+  path: "/articles/search",
+  robots: { index: false, follow: true },
+});
 
 export default async function ArticleSearchPage({
   searchParams,

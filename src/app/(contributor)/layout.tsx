@@ -1,8 +1,16 @@
+import type { Metadata } from "next";
 import { requireAuthenticatedUser } from "@/lib/auth/rbac";
 import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitlements";
 import { ContributorShell } from "@/components/layout/contributor-shell";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default async function ContributorLayout({
   children,

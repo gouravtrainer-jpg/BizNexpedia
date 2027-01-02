@@ -8,14 +8,21 @@ import { formatInrFromPaise } from "@/lib/india/constants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  buildBreadcrumbJsonLd,
+  buildPublicMetadata,
+  buildWebPageJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = {
+export const metadata = buildPublicMetadata({
   title: "Pricing & Plans (INR)",
   description:
     "Simple Free (₹0) and Annual Premium plans in INR for Individual (₹399/year) and Business (₹599/year) accounts with 365-day validity on BizNexpedia.",
-};
+  path: "/pricing",
+});
 
 export default async function PricingPage() {
   const [{ accountConfig }, ctx, gateway] = await Promise.all([
@@ -38,8 +45,28 @@ export default async function PricingPage() {
   const businessPrice = formatInrFromPaise(accountConfig.business_premium_amount_paise);
   const validity = accountConfig.validity_days;
 
+  const pricingJsonLd = buildWebPageJsonLd({
+    title: "Pricing & Plans (INR)",
+    description:
+      "Simple Free (₹0) and Annual Premium plans in INR for Individual and Business accounts with 365-day validity on BizNexpedia.",
+    path: "/pricing",
+    type: "WebPage",
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Pricing", path: "/pricing" },
+  ]);
+
   return (
     <div className="bg-slate-50">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(pricingJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }}
+      />
       <section className="bg-navy-900 py-14 text-white sm:py-16">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <Badge variant="gold" className="mb-4 border-gold-400/40 bg-gold-500/15 text-gold-300">

@@ -8,6 +8,12 @@ import {
 import { ArticleCard } from "@/components/articles/article-card";
 import { ArticleSearchBar } from "@/components/articles/article-search-bar";
 import { Button } from "@/components/ui/button";
+import {
+  buildBreadcrumbJsonLd,
+  buildPublicMetadata,
+  buildWebPageJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +25,12 @@ export async function generateMetadata({
   const { slug } = await params;
   const cats = await getActiveArticleCategories();
   const current = cats.find((c) => c.slug === slug);
-  return {
+  return buildPublicMetadata({
     title: current ? `${current.name} — Articles` : "Article Category",
-    description: current?.description || "Curated BizNexpedia articles by topic.",
-    alternates: { canonical: `/articles/category/${slug}` },
-  };
+    description:
+      current?.description || "Curated BizNexpedia knowledge articles and insights by topic.",
+    path: `/articles/category/${slug}`,
+  });
 }
 
 export default async function ArticleCategoryPage({
@@ -46,9 +53,28 @@ export default async function ArticleCategoryPage({
 
   const currentCat = categories.find((c) => c.slug === slug);
   const totalPages = Math.max(1, Math.ceil(results.total / results.pageSize));
+  const categoryJsonLd = buildWebPageJsonLd({
+    title: currentCat ? `${currentCat.name} — Articles` : "Article Category",
+    description: currentCat?.description || "Curated BizNexpedia articles by topic.",
+    path: `/articles/category/${slug}`,
+    type: "CollectionPage",
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Articles", path: "/articles" },
+    { name: currentCat?.name || slug, path: `/articles/category/${slug}` },
+  ]);
 
   return (
     <div className="bg-slate-50 py-10">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(categoryJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }}
+      />
       <div className="mx-auto max-w-7xl space-y-8 px-4 sm:px-6 lg:px-8">
         <div>
           <Link

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, PlusCircle, Search } from "lucide-react";
@@ -8,8 +9,52 @@ import { PublicProfileCard } from "@/components/public/profile-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatInrFromPaise } from "@/lib/india/constants";
+import {
+  buildBreadcrumbJsonLd,
+  buildPublicMetadata,
+  buildWebPageJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ page?: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam || "1") || 1);
+  const category = getCategoryMetaBySlug(slug);
+  if (!category) {
+    return {
+      title: "Category Not Found",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const title =
+    page > 1
+      ? `${category.name} Directory (Page ${page})`
+      : `${category.name} Directory Across India (${category.id_prefix})`;
+  const description = `${category.description} Explore editorially reviewed ${category.name.toLowerCase()} profiles with BizNexpedia IDs across India.`;
+
+  return buildPublicMetadata({
+    title,
+    description,
+    path: `/categories/${slug}`,
+    keywords: [
+      `BizNexpedia ${category.name}`,
+      `${category.name} India directory`,
+      `${category.singular_name} profiles India`,
+      category.id_prefix,
+    ],
+    robots: page > 1 ? { index: false, follow: true } : { index: true, follow: true },
+  });
+}
 
 export default async function CategoryPage({
   params,
@@ -36,9 +81,28 @@ export default async function CategoryPage({
   const totalPages = Math.max(1, Math.ceil(results.total / results.pageSize));
   const theme = getCategoryVisualTheme(slug);
   const CategoryIcon = theme.Icon;
+  const pageJsonLd = buildWebPageJsonLd({
+    title: `${category.name} Directory Across India`,
+    description: category.description,
+    path: `/categories/${slug}`,
+    type: "CollectionPage",
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Explore", path: "/explore" },
+    { name: category.name, path: `/categories/${slug}` },
+  ]);
 
   return (
     <div className="min-h-screen bg-slate-50/90">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(pageJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }}
+      />
       {/* Category Header Hero */}
       <section className={`relative overflow-hidden bg-gradient-to-br ${theme.coverGradient} py-10 text-white sm:py-12`}>
         <div className={`pointer-events-none absolute inset-0 ${theme.coverGlow}`} />

@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
+import { getSiteUrl } from "@/lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://biznexpedia.com";
+  const baseUrl = getSiteUrl();
 
   return {
     rules: [
@@ -10,6 +11,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: [
           "/",
           "/explore",
+          "/articles",
           "/articles/",
           "/services",
           "/pricing",
@@ -19,10 +21,14 @@ export default function robots(): MetadataRoute.Robots {
           "/contact",
           "/privacy",
           "/terms",
+          "/refund-policy",
+          "/cancellation-policy",
+          "/disclaimer",
         ],
         disallow: ["/admin", "/dashboard", "/api", "/auth"],
       },
     ],
     sitemap: `${baseUrl}/sitemap.xml`,
+    host: baseUrl,
   };
 }

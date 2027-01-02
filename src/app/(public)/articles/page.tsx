@@ -7,15 +7,22 @@ import { ArticleCard } from "@/components/articles/article-card";
 import { NewsletterSignupCard } from "@/components/articles/newsletter-signup-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  buildBreadcrumbJsonLd,
+  buildPublicMetadata,
+  buildWebPageJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPublicMetadata({
   title: "Articles & Knowledge Hub",
   description:
     "Explore verified insights, industry case studies, leadership profiles, policy research, and brand stories across India on BizNexpedia.",
-  alternates: { canonical: "/articles" },
-};
+  path: "/articles",
+  keywords: ["BizNexpedia articles", "India business insights", "knowledge journal"],
+});
 
 export default async function ArticlesHomePage({
   searchParams,
@@ -32,9 +39,28 @@ export default async function ArticlesHomePage({
 
   const newsletterEnabled = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
   const totalPages = Math.max(1, Math.ceil(directoryPage.total / directoryPage.pageSize));
+  const articlesPageJsonLd = buildWebPageJsonLd({
+    title: "Articles & Knowledge Hub",
+    description:
+      "Explore verified insights, industry case studies, leadership profiles, policy research, and brand stories across India on BizNexpedia.",
+    path: "/articles",
+    type: "CollectionPage",
+  });
+  const articlesBreadcrumb = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Articles", path: "/articles" },
+  ]);
 
   return (
     <div className="bg-white">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(articlesPageJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(articlesBreadcrumb) }}
+      />
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-navy-800 py-16 text-white sm:py-20">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(29,78,216,0.30),transparent_55%)]" />

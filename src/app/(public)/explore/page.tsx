@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowUpDown,
@@ -19,14 +20,57 @@ import { PublicProfileCard } from "@/components/public/profile-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  buildBreadcrumbJsonLd,
+  buildPublicMetadata,
+  buildWebPageJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = {
-  title: "Explore & Search Encyclopedia",
-  description:
-    "Discover people, businesses, brands, organisations, institutions, and doctors across India on BizNexpedia.",
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    q?: string;
+    category?: string;
+    city?: string;
+    state?: string;
+    industry?: string;
+    verified?: string;
+    sort?: string;
+    page?: string;
+  }>;
+}): Promise<Metadata> {
+  const sp = await searchParams;
+  const isParameterized = Boolean(
+    sp.q ||
+      (sp.category && sp.category !== "all") ||
+      sp.city ||
+      (sp.state && sp.state !== "all") ||
+      sp.industry ||
+      sp.verified === "1" ||
+      (sp.sort && sp.sort !== "featured_first") ||
+      Number(sp.page || "1") > 1
+  );
+
+  return buildPublicMetadata({
+    title: "Explore & Search Encyclopedia",
+    description:
+      "Discover verified people, businesses, brands, organisations, institutions, and doctors across India on BizNexpedia.",
+    path: "/explore",
+    keywords: [
+      "explore BizNexpedia",
+      "search Indian businesses",
+      "verified Indian brands",
+      "India professional directory",
+    ],
+    robots: isParameterized
+      ? { index: false, follow: true }
+      : { index: true, follow: true },
+  });
+}
 
 export default async function ExplorePage({
   searchParams,
@@ -95,8 +139,28 @@ export default async function ExplorePage({
       sortMode !== "featured_first"
   );
 
+  const exploreJsonLd = buildWebPageJsonLd({
+    title: "Explore & Search Encyclopedia",
+    description:
+      "Discover verified people, businesses, brands, organisations, institutions, and doctors across India on BizNexpedia.",
+    path: "/explore",
+    type: "CollectionPage",
+  });
+  const exploreBreadcrumb = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Explore Encyclopedia", path: "/explore" },
+  ]);
+
   return (
     <div className="min-h-screen bg-slate-50/90">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(exploreJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(exploreBreadcrumb) }}
+      />
       {/* Premium Discovery Hero */}
       <section className="relative overflow-hidden border-b border-navy-800/30 bg-navy-900 py-12 text-white sm:py-16">
         <div className="hero-mesh-bg pointer-events-none absolute inset-0" />

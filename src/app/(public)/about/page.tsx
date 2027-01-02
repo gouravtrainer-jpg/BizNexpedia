@@ -16,14 +16,21 @@ import { formatInrFromPaise } from "@/lib/india/constants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  buildBreadcrumbJsonLd,
+  buildPublicMetadata,
+  buildWebPageJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = {
+export const metadata = buildPublicMetadata({
   title: "About BizNexpedia — Knowledge Discovery & Professional Identity",
   description:
-    "Learn about BizNexpedia's mission, editorial and verification standards, six profile categories, and Free & Annual Premium INR plans.",
-};
+    "Learn about BizNexpedia's mission, editorial and verification standards, profile categories, and Free & Annual Premium INR plans.",
+  path: "/about",
+});
 
 const PROFILE_CATEGORIES = [
   {
@@ -75,9 +82,28 @@ export default async function AboutPage() {
   const indPrice = formatInrFromPaise(accountConfig.individual_premium_amount_paise);
   const bizPrice = formatInrFromPaise(accountConfig.business_premium_amount_paise);
   const validityDays = accountConfig.validity_days;
+  const aboutJsonLd = buildWebPageJsonLd({
+    title: "About BizNexpedia",
+    description:
+      "Learn about BizNexpedia's mission, editorial and verification standards, and profile categories across India.",
+    path: "/about",
+    type: "AboutPage",
+  });
+  const aboutBreadcrumb = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "About Us", path: "/about" },
+  ]);
 
   return (
     <div className="bg-slate-50">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(aboutJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(aboutBreadcrumb) }}
+      />
       <section className="bg-navy-900 py-14 text-white">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           <Badge variant="gold" className="mb-4 border-gold-400/40 bg-gold-500/15 text-gold-300">

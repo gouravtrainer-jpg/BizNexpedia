@@ -87,6 +87,10 @@ export function GoldSquareAvatar({
             <img
               src={safeSrc}
               alt={name ? `${name} portrait` : "Profile portrait"}
+              width={variant === "detail" ? 120 : 104}
+              height={variant === "detail" ? 120 : 104}
+              loading={variant === "card" ? "lazy" : "eager"}
+              decoding="async"
               onError={() => setImgFailed(true)}
               className="h-full w-full object-cover object-center"
             />

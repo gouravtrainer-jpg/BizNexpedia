@@ -10,6 +10,13 @@ import {
   redactPublicProfileForEntitlement,
 } from "@/lib/subscriptions/account-entitlements";
 import { sanitizeExternalUrl, isSupabaseConfigured } from "@/lib/utils";
+import {
+  buildBreadcrumbJsonLd,
+  buildProfileDescription,
+  buildProfileJsonLd,
+  normalizePageTitle,
+  serializeJsonLd,
+} from "@/lib/seo";
 import { PublicProfileView } from "@/components/public/profile-view";
 import { ProfileViewTracker } from "@/components/public/profile-view-tracker";
 import type {
@@ -108,32 +115,53 @@ export async function generateMetadata({
   const customCanonical = sanitizeExternalUrl(fvMap.get("canonical_url"));
   const customOgImage = sanitizeExternalUrl(fvMap.get("og_image_url"));
 
-  const title = profile.seo_title || `${profile.display_name} (${category?.singular_name || "Profile"})`;
-  const description =
-    profile.seo_description ||
-    profile.tagline ||
-    profile.overview.slice(0, 155) ||
-    `${profile.display_name} on BizNexpedia`;
+  const rawTitle =
+    profile.seo_title || `${profile.display_name} (${category?.singular_name || "Profile"})`;
+  const title = normalizePageTitle(rawTitle);
+  const fullTitle = `${title} | BizNexpedia`;
+  const description = buildProfileDescription({
+    displayName: profile.display_name,
+    categoryName: category?.singular_name,
+    tagline: profile.tagline,
+    overview: profile.overview,
+    city: profile.city,
+    state: profile.state,
+    seoDescription: profile.seo_description,
+  });
+  const canonicalUrl = customCanonical || `/profiles/${profile.slug}`;
+  const ogImages = customOgImage
+    ? [{ url: customOgImage, alt: title }]
+    : profile.cover_url
+    ? [{ url: profile.cover_url, alt: title }]
+    : profile.logo_url
+    ? [{ url: profile.logo_url, alt: title }]
+    : [{ url: "/opengraph-image", width: 1200, height: 630, alt: fullTitle }];
 
   return {
     title,
     description,
     keywords,
     alternates: {
-      canonical: customCanonical || `/profiles/${profile.slug}`,
+      canonical: canonicalUrl,
+    },
+    robots: {
+      index: true,
+      follow: true,
     },
     openGraph: {
-      title,
+      title: fullTitle,
       description,
       type: "profile",
-      url: customCanonical || `/profiles/${profile.slug}`,
-      images: customOgImage
-        ? [{ url: customOgImage }]
-        : profile.cover_url
-        ? [{ url: profile.cover_url }]
-        : profile.logo_url
-        ? [{ url: profile.logo_url }]
-        : undefined,
+      locale: "en_IN",
+      siteName: "BizNexpedia",
+      url: canonicalUrl,
+      images: ogImages,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: fullTitle,
+      description,
+      images: ogImages.map((img) => img.url),
     },
   };
 }
@@ -218,41 +246,34 @@ export default async function PublicProfileDetailPage({
     entitlement.canDisplayPremiumContact
   );
 
-  const schemaType =
-    category?.slug === "doctor"
-      ? "Physician"
-      : category?.slug === "individual" ||
-        category?.slug === "iac" ||
-        category?.slug === "wka"
-      ? "Person"
-      : category?.slug === "institution"
-      ? "EducationalOrganization"
-      : "Organization";
-
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": schemaType,
-    name: displayProfile.display_name,
-    description: displayProfile.overview || displayProfile.tagline,
-    identifier: displayProfile.biznex_id,
-    url: entitlement.canDisplayPremiumContact ? displayProfile.website_url || undefined : undefined,
-    address: {
-      "@type": "PostalAddress",
-      addressLocality: displayProfile.city,
-      addressRegion: displayProfile.state,
-      postalCode: entitlement.canDisplayPremiumContact
-        ? displayProfile.pin_code || undefined
-        : undefined,
-      addressCountry: displayProfile.country || "India",
-    },
-  };
+  const canonicalPath = `/profiles/${displayProfile.slug}`;
+  const jsonLd = buildProfileJsonLd({
+    profile: displayProfile,
+    categorySlug: category?.slug,
+    categoryName: category?.singular_name,
+    canDisplayPremiumContact: entitlement.canDisplayPremiumContact,
+    canonicalPath,
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    ...(category?.slug
+      ? [{ name: category.name || category.singular_name, path: `/categories/${category.slug}` }]
+      : [{ name: "Explore", path: "/explore" }]),
+    { name: displayProfile.display_name, path: canonicalPath },
+  ]);
 
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+          __html: serializeJsonLd(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(breadcrumbJsonLd).replace(/</g, "\\u003c"),
         }}
       />
       <ProfileViewTracker profileId={profile.id} />

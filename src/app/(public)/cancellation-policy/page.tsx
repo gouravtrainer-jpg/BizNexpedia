@@ -2,12 +2,14 @@ import Link from "next/link";
 import { CalendarOff, CheckCircle2, Info, Mail } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { buildPublicMetadata } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = buildPublicMetadata({
   title: "Cancellation Policy",
   description:
     "BizNexpedia Cancellation Policy for 365-day annual subscription plans, account expiration behavior, and support contact process.",
-};
+  path: "/cancellation-policy",
+});
 
 export default function CancellationPolicyPage() {
   return (

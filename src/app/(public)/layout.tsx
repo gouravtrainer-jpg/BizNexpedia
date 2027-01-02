@@ -2,6 +2,7 @@ import { PublicNavbar } from "@/components/layout/public-navbar";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { getCurrentUserContext } from "@/lib/auth/rbac";
 import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitlements";
+import { buildOrganizationJsonLd, serializeJsonLd } from "@/lib/seo";
 
 export default async function PublicLayout({
   children,
@@ -15,9 +16,16 @@ export default async function PublicLayout({
         isAdmin: ctx.isAdmin,
       })
     : null;
+  const organizationJsonLd = buildOrganizationJsonLd();
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(organizationJsonLd),
+        }}
+      />
       <PublicNavbar
         isAuthenticated={Boolean(ctx)}
         isStaff={Boolean(ctx?.isEditorialStaff)}

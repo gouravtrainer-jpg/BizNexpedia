@@ -15,6 +15,12 @@ import { ArticleReaderView } from "@/components/articles/article-reader-view";
 import { ArticleViewTracker } from "@/components/articles/article-view-tracker";
 import { ArticleEngagementPanel } from "@/components/articles/article-engagement-panel";
 import { ArticleCard } from "@/components/articles/article-card";
+import {
+  buildAbsoluteUrl,
+  getSiteUrl,
+  normalizePageTitle,
+  serializeJsonLd,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -29,28 +35,33 @@ export async function generateMetadata({
     return { title: "Article Not Found" };
   }
 
-  const title = article.seo_title || article.title;
-  const description = article.seo_description || article.summary || article.subtitle;
+  const title = normalizePageTitle(article.seo_title || article.title);
+  const description = (article.seo_description || article.summary || article.subtitle).slice(0, 165);
 
   const ogImage = article.og_image_url || article.cover_image_url;
   return {
     title,
     description,
     alternates: { canonical: `/articles/${article.slug}` },
+    robots: { index: true, follow: true },
     openGraph: {
-      title,
+      title: `${title} | BizNexpedia`,
       description,
       type: "article",
+      locale: "en_IN",
+      siteName: "BizNexpedia",
       url: `/articles/${article.slug}`,
       publishedTime: article.published_at ?? undefined,
       modifiedTime: article.updated_at,
-      images: ogImage ? [{ url: ogImage }] : undefined,
+      images: ogImage
+        ? [{ url: ogImage }]
+        : [{ url: "/opengraph-image", width: 1200, height: 630, alt: title }],
     },
     twitter: {
-      card: ogImage ? "summary_large_image" : "summary",
-      title,
+      card: "summary_large_image",
+      title: `${title} | BizNexpedia`,
       description,
-      images: ogImage ? [ogImage] : undefined,
+      images: ogImage ? [ogImage] : ["/opengraph-image"],
     },
   };
 }
@@ -112,7 +123,8 @@ export default async function PublicArticleDetailPage({
     getArticleEngagementData(article.id, ctx?.userId),
   ]);
 
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://biznexpedia.com";
+  const baseUrl = getSiteUrl();
+  const articleUrl = buildAbsoluteUrl(`/articles/${article.slug}`);
   const breadcrumbJsonLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -133,7 +145,7 @@ export default async function PublicArticleDetailPage({
         "@type": "ListItem",
         position: article.category ? 4 : 3,
         name: article.title,
-        item: `${baseUrl}/articles/${article.slug}`,
+        item: articleUrl,
       },
     ],
   };
@@ -141,9 +153,15 @@ export default async function PublicArticleDetailPage({
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
+    "@id": `${articleUrl}#article`,
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": articleUrl,
+    },
     headline: article.title,
     description: article.summary || article.subtitle,
-    image: article.cover_image_url || undefined,
+    ...(article.category?.name ? { articleSection: article.category.name } : {}),
+    image: article.cover_image_url ? [article.cover_image_url] : [`${baseUrl}/opengraph-image`],
     datePublished: article.published_at || article.updated_at,
     dateModified: article.updated_at,
     author: {
@@ -152,8 +170,15 @@ export default async function PublicArticleDetailPage({
     },
     publisher: {
       "@type": "Organization",
+      "@id": `${baseUrl}/#organization`,
       name: "BizNexpedia",
+      url: baseUrl,
+      logo: {
+        "@type": "ImageObject",
+        url: `${baseUrl}/icon`,
+      },
     },
+    inLanguage: "en-IN",
   };
 
   return (
@@ -161,13 +186,13 @@ export default async function PublicArticleDetailPage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+          __html: serializeJsonLd(jsonLd),
         }}
       />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, "\\u003c"),
+          __html: serializeJsonLd(breadcrumbJsonLd),
         }}
       />
       <ArticleViewTracker slug={article.slug} />

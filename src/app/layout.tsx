@@ -1,36 +1,61 @@
 import type { Metadata } from "next";
+import { getSiteUrl, SITE_DEFAULT_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from "@/lib/seo";
 import "./globals.css";
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://biznexpedia.com";
+const appUrl = getSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),
   title: {
-    default: "BizNexpedia — Knowledge. Discovery. Professional Identity.",
-    template: "%s | BizNexpedia",
+    default: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    template: `%s | ${SITE_NAME}`,
   },
-  description:
-    "India's trusted professional knowledge encyclopedia and discovery platform for Individuals, Businesses, Brands, Organisations, and Institutions.",
+  description: SITE_DEFAULT_DESCRIPTION,
   keywords: [
     "BizNexpedia",
+    "BizNexPedia",
     "India business encyclopedia",
     "professional identity India",
     "Indian companies",
     "Indian institutions",
     "verified organisations",
     "brand directory India",
+    "India doctors directory",
   ],
+  authors: [{ name: SITE_NAME, url: appUrl }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
   openGraph: {
     type: "website",
     locale: "en_IN",
-    siteName: "BizNexpedia",
-    title: "BizNexpedia — Knowledge. Discovery. Professional Identity.",
-    description:
-      "Discover verified and editorially reviewed profiles of Individuals, Businesses, Brands, Organisations, and Institutions across India.",
+    siteName: SITE_NAME,
+    title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    description: SITE_DEFAULT_DESCRIPTION,
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: `${SITE_NAME} — ${SITE_TAGLINE}`,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    description: SITE_DEFAULT_DESCRIPTION,
+    images: ["/opengraph-image"],
   },
   robots: {
     index: true,
     follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
   },
 };
 

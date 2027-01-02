@@ -13,14 +13,21 @@ import { formatInrFromPaise } from "@/lib/india/constants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  buildBreadcrumbJsonLd,
+  buildPublicMetadata,
+  buildWebPageJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = {
+export const metadata = buildPublicMetadata({
   title: "Services & Platform Capabilities",
   description:
     "Discover BizNexpedia's encyclopedia profiles, editorial knowledge publishing, independent verification, and Free vs Premium INR accounts.",
-};
+  path: "/services",
+});
 
 export default async function ServicesPage() {
   const { accountConfig } = await getPlatformPricingOverview();
@@ -82,8 +89,28 @@ export default async function ServicesPage() {
     },
   ];
 
+  const pageJsonLd = buildWebPageJsonLd({
+    title: "Services & Platform Capabilities",
+    description:
+      "Discover BizNexpedia's encyclopedia profiles, editorial knowledge publishing, independent verification, and Free vs Premium INR accounts.",
+    path: "/services",
+    type: "WebPage",
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Services", path: "/services" },
+  ]);
+
   return (
     <div className="bg-slate-50">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(pageJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }}
+      />
       <section className="bg-navy-800 py-14 text-white sm:py-16">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <Badge variant="gold" className="mb-4 border-gold-400/40 bg-gold-500/15 text-gold-300">

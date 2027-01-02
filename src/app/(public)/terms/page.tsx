@@ -2,12 +2,14 @@ import Link from "next/link";
 import { AlertCircle, CheckCircle2, Scale, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { buildPublicMetadata } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = buildPublicMetadata({
   title: "Terms & Conditions",
   description:
     "Terms and Conditions governing account registration, editorial approval, verification badges, INR subscriptions, Razorpay and manual payments on BizNexpedia.",
-};
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (

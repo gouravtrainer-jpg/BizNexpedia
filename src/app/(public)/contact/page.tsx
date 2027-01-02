@@ -3,12 +3,19 @@ import { Clock, FileText, Mail, ShieldCheck } from "lucide-react";
 import { ContactSupportForm } from "@/components/public/contact-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  buildBreadcrumbJsonLd,
+  buildPublicMetadata,
+  buildWebPageJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo";
 
-export const metadata = {
+export const metadata = buildPublicMetadata({
   title: "Contact Us — Support, Billing & Editorial Desk",
   description:
     "Contact BizNexpedia support for profile registration, editorial review, verification, Razorpay payments, refunds, cancellations, or article inquiries.",
-};
+  path: "/contact",
+});
 
 const SUPPORT_TOPICS_SUMMARY = [
   "General platform enquiries",
@@ -24,9 +31,28 @@ const SUPPORT_TOPICS_SUMMARY = [
 
 export default function ContactPage() {
   const supportEmail = process.env.SUPPORT_EMAIL || "hello@biznexpedia.com";
+  const pageJsonLd = buildWebPageJsonLd({
+    title: "Contact BizNexpedia Support",
+    description:
+      "Reach BizNexpedia support for profile registration, editorial review, verification, billing, and assistance.",
+    path: "/contact",
+    type: "ContactPage",
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Contact Us", path: "/contact" },
+  ]);
 
   return (
     <div className="bg-slate-50">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(pageJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }}
+      />
       <section className="bg-navy-900 py-14 text-white">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           <Badge variant="gold" className="mb-4 border-gold-400/40 bg-gold-500/15 text-gold-300">

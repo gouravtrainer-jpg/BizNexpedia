@@ -25,15 +25,47 @@ import { PublicProfileCard } from "@/components/public/profile-card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  buildAbsoluteUrl,
+  buildWebPageJsonLd,
+  buildWebsiteJsonLd,
+  serializeJsonLd,
+  SITE_DEFAULT_DESCRIPTION,
+  SITE_NAME,
+  SITE_TAGLINE,
+} from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
+  title: {
+    absolute: `${SITE_NAME} — ${SITE_TAGLINE}`,
+  },
+  description: SITE_DEFAULT_DESCRIPTION,
   alternates: {
     canonical: "/",
   },
   openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: SITE_NAME,
+    title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    description: SITE_DEFAULT_DESCRIPTION,
     url: "/",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: `${SITE_NAME} — ${SITE_TAGLINE}`,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    description: SITE_DEFAULT_DESCRIPTION,
+    images: ["/opengraph-image"],
   },
 };
 
@@ -54,8 +86,39 @@ export default async function HomePage() {
     discovery.recent.length > 0 ||
     discovery.popular.length > 0;
 
+  const websiteJsonLd = buildWebsiteJsonLd();
+  const homePageJsonLd = buildWebPageJsonLd({
+    title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    description: SITE_DEFAULT_DESCRIPTION,
+    path: "/",
+    type: "CollectionPage",
+  });
+  const categoriesItemListJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "BizNexpedia Directory Categories",
+    itemListElement: DEFAULT_CATEGORIES.map((cat, idx) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      name: cat.name,
+      url: buildAbsoluteUrl(`/categories/${cat.slug}`),
+    })),
+  };
+
   return (
     <div>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(websiteJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(homePageJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(categoriesItemListJsonLd) }}
+      />
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-navy-800 py-16 text-white sm:py-24">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(29,78,216,0.28),transparent_55%)]" />

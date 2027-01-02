@@ -1,9 +1,17 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireEditorialOrAdminUser } from "@/lib/auth/rbac";
 import { getUserAccountEntitlement } from "@/lib/subscriptions/account-entitlements";
 import { AdminShell } from "@/components/layout/admin-shell";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default async function AdminLayout({
   children,

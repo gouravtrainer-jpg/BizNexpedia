@@ -2,12 +2,14 @@ import Link from "next/link";
 import { AlertCircle, CheckCircle2, Clock, RefreshCcw, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { buildPublicMetadata } from "@/lib/seo";
 
-export const metadata = {
+export const metadata = buildPublicMetadata({
   title: "Return & Refund Policy",
   description:
     "BizNexpedia Return and Refund Policy for annual INR digital profile listings, premium visibility plans, and editorial services.",
-};
+  path: "/refund-policy",
+});
 
 export default function RefundPolicyPage() {
   return (
