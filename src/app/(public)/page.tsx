@@ -120,27 +120,27 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(categoriesItemListJsonLd) }}
       />
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-navy-800 py-16 text-white sm:py-24">
+      <section className="relative overflow-hidden bg-navy-800 py-12 text-white sm:py-16">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(29,78,216,0.28),transparent_55%)]" />
         <div className="relative mx-auto flex max-w-7xl flex-col items-center px-4 text-center sm:px-6 lg:px-8">
-          <Badge variant="gold" className="mb-5 border-gold-400/40 bg-gold-500/15 text-gold-300">
+          <Badge variant="gold" className="mb-4 border-gold-400/40 bg-gold-500/15 text-gold-300">
             India&apos;s Professional Knowledge Encyclopedia
           </Badge>
-          <h1 className="max-w-4xl font-serif text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl">
+          <h1 className="max-w-4xl font-serif text-3xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl">
             Knowledge. Discovery.{" "}
             <span className="text-gold-300">Professional Identity.</span>
           </h1>
-          <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
+          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
             Explore editorially reviewed profiles of India&apos;s leaders, enterprises,
             homegrown brands, civic organisations, and institutions — structured with
             permanent BizNexpedia IDs and independent verification.
           </p>
 
-          <div className="mt-9 flex w-full justify-center">
+          <div className="mt-7 flex w-full justify-center">
             <GlobalSearchBar />
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-6 text-xs text-slate-300 sm:text-sm">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-5 text-xs text-slate-300 sm:text-sm">
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="h-4 w-4 text-gold-400" />
               Editorial Review Before Publication
@@ -157,53 +157,58 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Explore Categories */}
-      <section className="border-b border-slate-200 bg-slate-50 py-14 sm:py-16">
+      {/* Explore Categories (Compact 4x2 Grid so Featured Profiles sit cleanly in view) */}
+      <section className="border-b border-slate-200 bg-slate-50 py-7 sm:py-9">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-royal-600">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-royal-600">
                 Structured Knowledge Taxonomy
               </p>
-              <h2 className="mt-1 font-serif text-2xl font-bold text-navy-900 sm:text-3xl">
+              <h2 className="mt-0.5 font-serif text-xl font-bold text-navy-900 sm:text-2xl">
                 Explore BizNexpedia Categories
               </h2>
             </div>
             <Link
               href="/explore"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-royal-600 hover:text-royal-700"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-royal-600 hover:text-royal-700 sm:text-sm"
             >
-              Browse full directory <ArrowRight className="h-4 w-4" />
+              Browse full directory <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
             {DEFAULT_CATEGORIES.map((cat) => {
               const Icon = CATEGORY_ICONS[cat.icon] ?? Building2;
               const theme = getCategoryVisualTheme(cat.slug);
               const count = discovery.categoryCounts[cat.slug] ?? 0;
               return (
-                <Link key={cat.slug} href={`/categories/${cat.slug}`} className="group">
-                  <Card className="h-full overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-xs transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-royal-300 group-hover:shadow-md">
-                    <div className={`h-1 w-full bg-gradient-to-r ${theme.accentBarClasses}`} />
-                    <CardContent className="flex h-full flex-col p-5">
-                      <div className="flex items-center justify-between">
-                        <div className={`flex h-11 w-11 items-center justify-center rounded-xl border ${theme.iconBgClasses} transition-colors`}>
-                          <Icon className="h-5 w-5" />
+                <Link key={cat.slug} href={`/categories/${cat.slug}`} className="group min-w-0">
+                  <Card className="h-full overflow-hidden rounded-xl border-slate-200/90 bg-white shadow-xs transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-royal-300 group-hover:shadow-sm">
+                    <div className={`h-0.5 w-full bg-gradient-to-r ${theme.accentBarClasses}`} />
+                    <CardContent className="flex h-full flex-col justify-between gap-2 p-3 sm:p-3.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <div
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${theme.iconBgClasses}`}
+                          >
+                            <Icon className="h-4 w-4" />
+                          </div>
+                          <h3 className="line-clamp-2 font-serif text-xs font-bold leading-snug text-navy-900 group-hover:text-royal-600 sm:text-sm">
+                            {cat.name}
+                          </h3>
                         </div>
-                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
-                          {count} published
+                        <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 sm:text-[11px]">
+                          {count}
                         </span>
                       </div>
-                      <h3 className="mt-4 font-serif text-lg font-bold text-navy-900 group-hover:text-royal-600">
-                        {cat.name}
-                      </h3>
-                      <p className="mt-1.5 flex-1 text-xs leading-relaxed text-slate-600">
-                        {cat.description}
-                      </p>
-                      <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-royal-600">
-                        Explore {cat.name} <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                      </span>
+
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <p className="min-w-0 flex-1 truncate text-[11px] text-slate-500">
+                          {cat.description}
+                        </p>
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-royal-600 transition-transform group-hover:translate-x-0.5" />
+                      </div>
                     </CardContent>
                   </Card>
                 </Link>
@@ -214,7 +219,7 @@ export default async function HomePage() {
       </section>
 
       {/* Featured, Recent, Popular & Business/Brand Highlights */}
-      <section className="py-14 sm:py-16">
+      <section className="py-10 sm:py-12">
         <div className="mx-auto max-w-7xl space-y-14 px-4 sm:px-6 lg:px-8">
           {!hasAnyProfiles ? (
             <Card className="border-dashed border-slate-300 bg-slate-50/70">
